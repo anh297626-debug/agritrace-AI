@@ -4,101 +4,56 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AgriTrace AI - Demo</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 0; background: #f4f9f4; color: #1f2937; }
-    header { background: #166534; color: white; padding: 16px; text-align: center; }
-    nav { display: flex; justify-content: center; gap: 10px; background: #15803d; padding: 10px; }
-    nav button { background: white; color: #166534; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
-    .container { max-width: 800px; margin: 20px auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-    .tab { display: none; }
-    .tab.active { display: block; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <h1>AgriTrace AI</h1>
-    <p>Truy xuất nguồn gốc nông sản & Dấu chân Carbon - An Giang</p>
+    <p>Truy xuất nguồn gốc nông sản &amp; Dấu chân Carbon - An Giang</p>
   </header>
 
   <nav>
-    <button onclick="openTab('voice')">1. Nhật ký giọng nói</button>
-    <button onclick="openTab('hash')">2. Sổ cái & Mã QR</button>
-    <button onclick="openTab('passport')">3. Hộ chiếu xanh</button>
+    <button type="button" onclick="openTab('voice')">1. Nhật ký giọng nói</button>
+    <button type="button" onclick="openTab('hash')">2. Sổ cái &amp; Mã QR</button>
+    <button type="button" onclick="openTab('passport')">3. Hộ chiếu xanh</button>
   </nav>
 
   <div class="container">
     <div id="voice" class="tab active">
-      <div id="voice" class="tab active">
       <h2>Nhật ký canh tác bằng giọng nói</h2>
       <p style="color:#4b5563; font-size:14px;">Bấm nút bên dưới để đọc nhật ký (ví dụ: <i>"Hôm nay bón 20kg phân hữu cơ cho 2 công lúa ST25"</i>).</p>
-      <button id="btnRecord" onclick="startVoice()" style="background:#dc2626; color:white; border:none; padding:12px 20px; border-radius:8px; font-size:16px; cursor:pointer; font-weight:bold;">
+
+      <button type="button" id="btnRecord" onclick="startVoice()" style="background:#dc2626; color:white; border:none; padding:12px 20px; border-radius:8px; font-size:16px; cursor:pointer; font-weight:bold;">
         🎤 Bấm để nói
       </button>
       <span id="voiceStatus" style="margin-left:10px; font-weight:bold; color:#166534;"></span>
-      
+
       <textarea id="voiceText" rows="3" placeholder="Nội dung giọng nói sẽ hiện ở đây..." style="width:100%; margin-top:15px; padding:10px; border-radius:6px; border:1px solid #ccc; box-sizing:border-box; font-size:15px;"></textarea>
-      
-      <button onclick="saveLog()" style="margin-top:10px; background:#166534; color:white; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; font-weight:bold;">
+
+      <button type="button" onclick="saveLog()" style="margin-top:10px; background:#166534; color:white; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; font-weight:bold;">
         💾 Lưu vào nhật ký
+      </button>
+      <button type="button" onclick="clearLogs()" style="margin-top:10px; margin-left:8px; background:#e5e7eb; color:#374151; border:none; padding:10px 16px; border-radius:6px; cursor:pointer;">
+        Xóa hết
       </button>
 
       <div id="logList" style="margin-top:20px; border-top:1px solid #e5e7eb; padding-top:10px;">
         <h3 style="margin:0 0 10px 0;">Nhật ký đã ghi:</h3>
-        <p id="emptyLog" style="color:#6b7280; font-style:italic;">Chưa có bản ghi nào.</p>
+        <p style="color:#6b7280; font-style:italic;">Chưa có bản ghi nào.</p>
       </div>
     </div>
-    
-
 
     <div id="hash" class="tab">
-      <h2>Sổ cái Hash-chain & Mã QR</h2>
-      <p>Khu vực này sẽ thêm chuỗi mã băm bảo mật và mã QR.</p>
+      <h2>Sổ cái Hash-chain &amp; Mã QR</h2>
+      <p>Khu vực này sẽ thêm chuỗi mã băm SHA-256 bảo mật, kiểm tra sửa lén và tạo mã QR ở Giai đoạn B.</p>
     </div>
 
     <div id="passport" class="tab">
       <h2>Hộ chiếu xanh nông sản</h2>
-      <p>Khu vực này sẽ hiển thị thông tin khi người tiêu dùng quét mã QR.</p>
+      <p>Khu vực này sẽ hiển thị thông tin truy xuất nguồn gốc &amp; Carbon khi quét mã QR ở Giai đoạn B.</p>
     </div>
   </div>
 
-  <script>
-    function openTab(id) {
-      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-      document.getElementById(id).classList.add('active');
-    }
-    let logs = [];
-
-    function startVoice() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        alert("Trình duyệt chưa hỗ trợ ghi âm trực tiếp (hãy dùng Chrome/Edge hoặc gõ tay vào ô).");
-        return;
-      }
-      const recognition = new SpeechRec();
-      recognition.lang = 'vi-VN';
-      const status = document.getElementById('voiceStatus');
-      status.innerText = "Đang nghe...";
-      recognition.start();
-
-      recognition.onresult = (e) => {
-        const text = e.results[0][0].transcript;
-        document.getElementById('voiceText').value = text;
-        status.innerText = "✅ Đã nhận diện!";
-      };
-      recognition.onerror = () => { status.innerText = "❌ Lỗi mic, thử lại nhé."; };
-    }
-
-    function saveLog() {
-      const text = document.getElementById('voiceText').value.trim();
-      if (!text) return;
-      const time = new Date().toLocaleString('vi-VN');
-      logs.unshift({ time, text });
-      document.getElementById('voiceText').value = '';
-      
-      const list = document.getElementById('logList');
-      list.innerHTML = '<h3 style="margin:0 0 10px 0;">Nhật ký đã ghi:</h3>' + 
-        logs.map(item => `<div style="background:#f0fdf4; border-left:4px solid #16a34a; padding:10px; margin-bottom:8px; border-radius:4px;"><b>${item.time}:</b> ${item.text}</div>`).join('');
-    }
-  </script>
+  <script src="script.js"></script>
 </body>
 </html>
