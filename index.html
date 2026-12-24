@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriTrace AI - Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f9f4; color: #1f2937; }
+    header { background: #166534; color: white; padding: 16px; text-align: center; }
+    nav { display: flex; justify-content: center; gap: 10px; background: #15803d; padding: 10px; }
+    nav button { background: white; color: #166534; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .container { max-width: 800px; margin: 20px auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .tab { display: none; }
+    .tab.active { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AgriTrace AI</h1>
+    <p>Truy xuất nguồn gốc nông sản & Dấu chân Carbon - An Giang</p>
+  </header>
+
+  <nav>
+    <button onclick="openTab('voice')">1. Nhật ký giọng nói</button>
+    <button onclick="openTab('hash')">2. Sổ cái & Mã QR</button>
+    <button onclick="openTab('passport')">3. Hộ chiếu xanh</button>
+  </nav>
+
+  <div class="container">
+    <div id="voice" class="tab active">
+      <h2>Nhật ký canh tác bằng giọng nói</h2>
+      <p>Khu vực này sẽ thêm nút ghi âm và tự động tách dữ liệu.</p>
+    </div>
+
+    <div id="hash" class="tab">
+      <h2>Sổ cái Hash-chain & Mã QR</h2>
+      <p>Khu vực này sẽ thêm chuỗi mã băm bảo mật và mã QR.</p>
+    </div>
+
+    <div id="passport" class="tab">
+      <h2>Hộ chiếu xanh nông sản</h2>
+      <p>Khu vực này sẽ hiển thị thông tin khi người tiêu dùng quét mã QR.</p>
+    </div>
+  </div>
+
+  <script>
+    function openTab(id) {
+      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+  </script>
+</body>
+</html>
