@@ -783,3 +783,628 @@ async function clearAllData() {
   saveStorage();
   await refreshVerificationAndUI();
 }
+/* ========================================================================
+ * TAB 2: CAMERA QUAY TRỰC TIẾP & NHẬN DIỆN ĐA CÂY (KNN TRÊN TRÌNH DUYỆT)
+ * ======================================================================== */
+function updateCameraButtons(active) {
+  document.getElementById('btnStartCam').hidden = active;
+  document.getElementById('btnSwitchCam').hidden = !active;
+  document.getElementById('btnAutoScan').hidden = !active;
+  document.getElementById('btnCapture').hidden = !active;
+  document.getElementById('btnStopCam').hidden = !active;
+  document.getElementById('camOverlay').hidden = !active;
+  document.getElementById('camPlaceholder').hidden = active || camSourceMode === 'image';
+
+  const canTrain = active || camSourceMode === 'image';
+  document.getElementById('btnBurstTrain').disabled = !active;
+  document.getElementById('btnSingleTrain').disabled = !canTrain;
+}
+
+async function startCamera() {
+  const status = document.getElementById('camStatus');
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+    status.textContent = 'Trình duyệt không hỗ trợ mở camera trực tiếp. Hãy mở qua HTTPS (GitHub Pages) bằng Chrome/Safari hoặc dùng nút "Hoặc chọn ảnh".';
+    return;
+  }
+
+  stopCamera(true);
+  status.textContent = 'Đang xin quyền mở camera...';
+
+  try {
+    const constraints = {
+      video: {
+        facingMode: { ideal: camFacing },
+        width: { ideal: 640 },
+        height: { ideal: 480 }
+      },
+      audio: false
+    };
+    camStream = await navigator.mediaDevices.getUserMedia(constraints);
+    const video = document.getElementById('camVideo');
+    const preview = document.getElementById('camPreviewImg');
+
+    preview.hidden = true;
+    video.hidden = false;
+    video.srcObject = camStream;
+    await video.play();
+
+    camSourceMode = 'video';
+    updateCameraButtons(true);
+    status.textContent = '🎥 Camera đang quay trực tiếp (' + (camFacing === 'environment' ? 'camera sau' : 'camera trước') + ').';
+
+    if (camAutoScan) startAutoScanLoop();
+    else analyzeOnce();
+  } catch (err) {
+    camStream = null;
+    updateCameraButtons(false);
+    if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+      status.textContent = '❌ Bạn chưa cho phép quyền camera. Bấm biểu tượng ổ khóa cạnh thanh địa chỉ -> Cho phép Camera rồi thử lại.';
+    } else if (err && err.name === 'NotFoundError') {
+      status.textContent = '❌ Không tìm thấy camera trên thiết bị này. Bạn có thể bấm "Hoặc chọn ảnh" để thử.';
+    } else {
+      status.textContent = '❌ Không mở được camera (' + (err && err.message ? err.message : 'lỗi thiết bị') + '). Hãy thử tải lại trang hoặc chọn ảnh.';
+    }
+  }
+}
+
+function stopCamera(silent) {
+  stopAutoScanLoop();
+  if (camStream) {
+    camStream.getTracks().forEach(track => track.stop());
+    camStream = null;
+  }
+  const video = document.getElementById('camVideo');
+  if (video) {
+    video.pause();
+    video.srcObject = null;
+    video.hidden = true;
+  }
+  if (!silent) {
+    camSourceMode = 'none';
+    document.getElementById('camPreviewImg').hidden = true;
+    updateCameraButtons(false);
+    document.getElementById('camStatus').textContent = 'Camera đã tắt.';
+  }
+}
+
+function switchCamera() {
+  camFacing = camFacing === 'environment' ? 'user' : 'environment';
+  startCamera();
+}
+
+function startAutoScanLoop() {
+  stopAutoScanLoop();
+  const btn = document.getElementById('btnAutoScan');
+  btn.textContent = '▶ Quét liên tục: BẬT';
+  camScanTimer = setInterval(() => {
+    if (camSourceMode === 'video' && camStream && !isBurstCapturing) {
+      analyzeOnce();
+    }
+  }, 700);
+}
+
+function stopAutoScanLoop() {
+  if (camScanTimer) {
+    clearInterval(camScanTimer);
+    camScanTimer = null;
+  }
+}
+
+function toggleAutoScan() {
+  camAutoScan = !camAutoScan;
+  const btn = document.getElementById('btnAutoScan');
+  if (camAutoScan) {
+    startAutoScanLoop();
+  } else {
+    stopAutoScanLoop();
+    btn.textContent = '⏸ Quét liên tục: TẮT';
+  }
+}
+
+function handleImageUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  stopCamera(true);
+  const url = URL.createObjectURL(file);
+  const preview = document.getElementById('camPreviewImg');
+  preview.onload = () => {
+    camSourceMode = 'image';
+    preview.hidden = false;
+    document.getElementById('camVideo').hidden = true;
+    document.getElementById('camPlaceholder').hidden = true;
+    document.getElementById('camOverlay').hidden = true;
+    document.getElementById('btnSingleTrain').disabled = false;
+    document.getElementById('btnBurstTrain').disabled = true;
+    document.getElementById('camStatus').textContent = 'Đã tải ảnh tĩnh — đang phân tích...';
+    analyzeOnce();
+    URL.revokeObjectURL(url);
+  };
+  preview.onerror = () => {
+    document.getElementById('camStatus').textContent = 'Không đọc được ảnh này.';
+    URL.revokeObjectURL(url);
+  };
+  preview.src = url;
+  event.target.value = '';
+}
+
+function rgbToHsv(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+
+  let h = 0;
+  if (d !== 0) {
+    if (max === rn) h = ((gn - bn) / d) % 6;
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const s = max === 0 ? 0 : d / max;
+  const v = max;
+  return [h, s, v];
+}
+
+function extractCurrentFrameFeatures() {
+  const canvas = document.getElementById('camWorkCanvas');
+  const ctx = canvas.getContext('2d');
+  const size = 96;
+
+  let src = null;
+  let sw = 0;
+  let sh = 0;
+  if (camSourceMode === 'video') {
+    const video = document.getElementById('camVideo');
+    if (!video || video.readyState < 2 || !video.videoWidth) return null;
+    src = video;
+    sw = video.videoWidth;
+    sh = video.videoHeight;
+  } else if (camSourceMode === 'image') {
+    const img = document.getElementById('camPreviewImg');
+    if (!img || !img.naturalWidth) return null;
+    src = img;
+    sw = img.naturalWidth;
+    sh = img.naturalHeight;
+  } else {
+    return null;
+  }
+
+  // Cắt vùng giữa (khớp khung xanh trên màn hình) để giảm nhiễu nền
+  const cropSide = Math.round(Math.min(sw, sh) * 0.72);
+  const sx = Math.round((sw - cropSide) / 2);
+  const sy = Math.round((sh - cropSide) / 2);
+  ctx.drawImage(src, sx, sy, cropSide, cropSide, 0, 0, size, size);
+
+  const imgData = ctx.getImageData(0, 0, size, size).data;
+  const totalPixels = size * size;
+
+  const hueBins = new Array(12).fill(0);
+  let hueWeightSum = 0;
+  let greenCnt = 0;
+  let yellowCnt = 0;
+  let brownCnt = 0;
+  let redCnt = 0;
+  let satSum = 0;
+  let valSum = 0;
+  let exgSum = 0;
+
+  // 2x2 quadrant green/red summary
+  const quadGreen = [0, 0, 0, 0];
+  const quadCount = [0, 0, 0, 0];
+  const lum = new Float32Array(totalPixels);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = (y * size + x) * 4;
+      const r = imgData[idx];
+      const g = imgData[idx + 1];
+      const b = imgData[idx + 2];
+
+      const hsv = rgbToHsv(r, g, b);
+      const h = hsv[0];
+      const s = hsv[1];
+      const v = hsv[2];
+
+      lum[y * size + x] = v;
+      satSum += s;
+      valSum += v;
+
+      // Excess Green index normalized
+      const exg = (2 * g - r - b) / 255;
+      exgSum += exg;
+
+      if (s > 0.14 && v > 0.12 && v < 0.96) {
+        const bin = Math.min(11, Math.floor(h / 30));
+        hueBins[bin] += s;
+        hueWeightSum += s;
+      }
+
+      const qIdx = (y >= size / 2 ? 2 : 0) + (x >= size / 2 ? 1 : 0);
+      quadCount[qIdx]++;
+
+      if (h >= 62 && h <= 165 && s >= 0.18 && v >= 0.12) {
+        greenCnt++;
+        quadGreen[qIdx]++;
+      } else if (h >= 34 && h < 62 && s >= 0.22 && v >= 0.25) {
+        yellowCnt++;
+      } else if (h >= 8 && h < 34 && s >= 0.22 && v >= 0.12 && v <= 0.68) {
+        brownCnt++;
+      } else if ((h < 15 || h >= 335) && s >= 0.30 && v >= 0.20) {
+        redCnt++;
+      }
+    }
+  }
+
+  let edgeSum = 0;
+  for (let y = 0; y < size - 1; y++) {
+    for (let x = 0; x < size - 1; x++) {
+      const p = y * size + x;
+      const gx = Math.abs(lum[p + 1] - lum[p]);
+      const gy = Math.abs(lum[p + size] - lum[p]);
+      edgeSum += gx + gy;
+    }
+  }
+
+  const greenRatio = greenCnt / totalPixels;
+  const yellowRatio = yellowCnt / totalPixels;
+  const brownRatio = brownCnt / totalPixels;
+  const redRatio = redCnt / totalPixels;
+  const avgSat = satSum / totalPixels;
+  const avgVal = valSum / totalPixels;
+  const exgNorm = Math.max(0, Math.min(1, (exgSum / totalPixels + 0.5) / 1.5));
+  const edgeDensity = Math.min(1, (edgeSum / ((size - 1) * (size - 1))) * 3.5);
+
+  const vec = [];
+  for (let i = 0; i < 12; i++) {
+    const val = hueWeightSum > 0 ? hueBins[i] / hueWeightSum : 0;
+    vec.push(val * 2.0);
+  }
+  vec.push(greenRatio * 1.6);
+  vec.push(yellowRatio * 1.6);
+  vec.push(brownRatio * 1.6);
+  vec.push(redRatio * 1.6);
+  vec.push(avgSat * 0.8);
+  vec.push(exgNorm * 1.2);
+  vec.push(edgeDensity * 0.9);
+  for (let q = 0; q < 4; q++) {
+    vec.push((quadGreen[q] / Math.max(1, quadCount[q])) * 0.6);
+  }
+
+  // L2 normalize
+  let normSq = 0;
+  for (let i = 0; i < vec.length; i++) normSq += vec[i] * vec[i];
+  const norm = Math.sqrt(normSq) || 1;
+  const normVec = vec.map(v => round4(v / norm));
+
+  return {
+    vec: normVec,
+    stats: {
+      greenPct: Math.round(greenRatio * 100),
+      yellowPct: Math.round(yellowRatio * 100),
+      brownPct: Math.round(brownRatio * 100),
+      redPct: Math.round(redRatio * 100),
+      avgVal: avgVal,
+      edgePct: Math.round(edgeDensity * 100)
+    }
+  };
+}
+
+function round4(n) {
+  return Math.round((Number(n) || 0) * 10000) / 10000;
+}
+
+function cosineSim(a, b) {
+  const len = Math.min(a.length, b.length);
+  let dot = 0;
+  for (let i = 0; i < len; i++) dot += a[i] * b[i];
+  return dot;
+}
+
+function classifyFeatures(vec) {
+  if (plantSamples.length === 0) return [];
+  const byLabel = {};
+  plantSamples.forEach(sample => {
+    const sim = cosineSim(vec, sample.vec);
+    if (!byLabel[sample.label]) byLabel[sample.label] = [];
+    byLabel[sample.label].push(sim);
+  });
+
+  const ranked = Object.keys(byLabel).map(label => {
+    const sims = byLabel[label].sort((a, b) => b - a);
+    const topK = sims.slice(0, 3);
+    const avgSim = topK.reduce((s, v) => s + v, 0) / topK.length;
+    return { label: label, sim: avgSim, count: sims.length };
+  });
+
+  ranked.sort((a, b) => b.sim - a.sim);
+
+  // Chuyển sang phần trăm tương đối giữa Top-3 bằng softmax nhẹ để dễ nhìn
+  const top3 = ranked.slice(0, 3);
+  const exps = top3.map(item => Math.exp(item.sim * 10));
+  const sumExp = exps.reduce((s, v) => s + v, 0) || 1;
+
+  return top3.map((item, idx) => ({
+    label: item.label,
+    sim: item.sim,
+    count: item.count,
+    pct: top3.length === 1 ? Math.round(Math.max(0, Math.min(1, (item.sim - 0.5) / 0.48)) * 100) : Math.round((exps[idx] / sumExp) * 100)
+  }));
+}
+
+function analyzeOnce() {
+  const extracted = extractCurrentFrameFeatures();
+  if (!extracted) return;
+
+  const s = extracted.stats;
+  document.getElementById('mGreen').textContent = s.greenPct + '%';
+  document.getElementById('mYellow').textContent = s.yellowPct + '%';
+  document.getElementById('mBrown').textContent = s.brownPct + '%';
+  document.getElementById('mRed').textContent = s.redPct + '%';
+
+  const lightBadge = document.getElementById('camLightBadge');
+  if (s.avgVal < 0.22) {
+    lightBadge.className = 'badge badge-bad';
+    lightBadge.textContent = 'Thiếu sáng';
+  } else if (s.avgVal > 0.88) {
+    lightBadge.className = 'badge badge-bad';
+    lightBadge.textContent = 'Quá chói';
+  } else {
+    lightBadge.className = 'badge badge-ok';
+    lightBadge.textContent = 'Ánh sáng ổn';
+  }
+
+  const healthNote = document.getElementById('camHealthNote');
+  if (s.brownPct >= 14) {
+    healthNote.className = 'health-note health-warn';
+    healthNote.textContent = '⚠️ Phát hiện vùng màu nâu cao (' + s.brownPct + '%): có thể là đốm cháy/nấm bệnh hoặc đất nền — nên kiểm tra sát lá.';
+  } else if (s.yellowPct >= 18) {
+    healthNote.className = 'health-note health-warn';
+    healthNote.textContent = '⚠️ Tỉ lệ màu vàng cao (' + s.yellowPct + '%): có thể là lá úa, thiếu dinh dưỡng hoặc trái chín vàng.';
+  } else if (s.greenPct >= 28) {
+    healthNote.className = 'health-note health-ok';
+    healthNote.textContent = '✅ Sắc tố xanh lá tốt (' + s.greenPct + '%) trong khung quét (ước tính quang học sơ bộ).';
+  } else {
+    healthNote.className = 'health-note';
+    healthNote.textContent = 'Gợi ý: đưa lá/trái gần hơn vào chính giữa khung xanh trên nền đều màu để đo chuẩn hơn.';
+  }
+
+  const predHero = document.getElementById('camTopPred');
+  const predBars = document.getElementById('camPredBars');
+  const useBtn = document.getElementById('btnUseDetected');
+  predBars.innerHTML = '';
+
+  const predictions = classifyFeatures(extracted.vec);
+  if (predictions.length === 0) {
+    lastDetectedLabel = '';
+    useBtn.disabled = true;
+
+    let opticalHint = 'Chưa phân loại cụ thể (chưa có mẫu cây nào được dạy)';
+    if (s.redPct >= 12) opticalHint = 'Nhận xét sơ bộ: có hoa / quả sắc đỏ-cam (VD: thanh long, ớt chín, cà chua)';
+    else if (s.yellowPct >= 18) opticalHint = 'Nhận xét sơ bộ: tán vàng / quả vàng (VD: xoài chín, lá vàng úa)';
+    else if (s.greenPct >= 25) opticalHint = 'Nhận xét sơ bộ: tán lá xanh (hãy quay 5 mẫu để dạy tên cây cụ thể)';
+
+    predHero.textContent = opticalHint;
+    const hint = document.createElement('div');
+    hint.className = 'note-muted';
+    hint.style.margin = '4px 0 0';
+    hint.textContent = 'Bắt đầu ngay: chọn cây ở khung "Dạy AI phân biệt nhiều cây" bên dưới rồi bấm "Quay nhanh 5 mẫu".';
+    predBars.appendChild(hint);
+    return;
+  }
+
+  const top = predictions[0];
+  lastDetectedLabel = top.label;
+  useBtn.disabled = false;
+
+  if (top.sim < 0.72) {
+    predHero.textContent = 'Gần nhất: ' + top.label + ' (độ khớp thấp ' + Math.round(top.sim * 100) + '% — hãy đưa gần hoặc quay thêm mẫu)';
+  } else {
+    predHero.textContent = 'Nhận diện dự đoán: ' + top.label + ' (độ khớp ' + Math.round(top.sim * 100) + '%)';
+  }
+
+  predictions.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'bar-group';
+
+    const labelRow = document.createElement('div');
+    labelRow.className = 'bar-label-row';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = (idx + 1) + '. ' + p.label + ' (' + p.count + ' mẫu)';
+
+    const valStrong = document.createElement('strong');
+    valStrong.textContent = p.pct + '% (sim ' + p.sim.toFixed(2) + ')';
+
+    labelRow.appendChild(nameSpan);
+    labelRow.appendChild(valStrong);
+
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+
+    const fill = document.createElement('div');
+    fill.className = 'bar-fill ' + (idx === 0 ? 'bar-green' : 'bar-gray');
+    fill.style.width = p.pct + '%';
+
+    track.appendChild(fill);
+    row.appendChild(labelRow);
+    row.appendChild(track);
+    predBars.appendChild(row);
+  });
+}
+
+function getSelectedTrainLabel() {
+  const custom = document.getElementById('trainCustomLabel').value.trim();
+  if (custom) return custom;
+  return document.getElementById('trainCropSelect').value || 'Lúa ST25';
+}
+
+function onTrainSelectChange() {
+  document.getElementById('trainCustomLabel').value = '';
+}
+
+function captureSingleSample() {
+  const extracted = extractCurrentFrameFeatures();
+  if (!extracted) {
+    document.getElementById('camStatus').textContent = 'Hãy bật camera hoặc chọn ảnh trước khi lưu mẫu.';
+    return;
+  }
+  const label = getSelectedTrainLabel();
+  plantSamples.push({ label: label, vec: extracted.vec, createdAt: todayISO() });
+  savePlantSamples();
+  renderPlantSampleList();
+  analyzeOnce();
+  document.getElementById('camStatus').textContent = '✅ Đã lưu 1 mẫu cho "' + label + '".';
+}
+
+function captureBurstSamples() {
+  if (camSourceMode !== 'video' || !camStream) {
+    document.getElementById('camStatus').textContent = 'Hãy bật camera trực tiếp trước khi quay nhanh 5 mẫu.';
+    return;
+  }
+  if (isBurstCapturing) return;
+
+  const label = getSelectedTrainLabel();
+  isBurstCapturing = true;
+  let captured = 0;
+  const target = 5;
+  document.getElementById('camStatus').textContent = 'Đang quay mẫu cho "' + label + '" (0/' + target + ') — hơi xoay nhẹ góc máy...';
+
+  const burstTimer = setInterval(() => {
+    const extracted = extractCurrentFrameFeatures();
+    if (extracted) {
+      plantSamples.push({ label: label, vec: extracted.vec, createdAt: todayISO() });
+      captured++;
+      document.getElementById('camStatus').textContent = 'Đang quay mẫu cho "' + label + '" (' + captured + '/' + target + ')...';
+    }
+    if (captured >= target || !camStream) {
+      clearInterval(burstTimer);
+      isBurstCapturing = false;
+      savePlantSamples();
+      renderPlantSampleList();
+      analyzeOnce();
+      document.getElementById('camStatus').textContent =
+        '✅ Đã dạy thêm ' + captured + ' mẫu cho "' + label + '". Hãy chuyển sang cây tiếp theo để AI phân biệt nhiều cây!';
+    }
+  }, 300);
+}
+
+function deletePlantClass(label) {
+  plantSamples = plantSamples.filter(s => s.label !== label);
+  savePlantSamples();
+  renderPlantSampleList();
+  analyzeOnce();
+}
+
+function clearPlantSamples() {
+  if (plantSamples.length === 0) return;
+  if (!confirm('Xóa toàn bộ mẫu cây đã dạy trên trình duyệt này?')) return;
+  plantSamples = [];
+  savePlantSamples();
+  renderPlantSampleList();
+  analyzeOnce();
+}
+
+function renderPlantSampleList() {
+  const wrap = document.getElementById('trainClassList');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+
+  const counts = {};
+  plantSamples.forEach(s => {
+    counts[s.label] = (counts[s.label] || 0) + 1;
+  });
+
+  const labels = Object.keys(counts);
+  if (labels.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'note-muted';
+    p.style.margin = '4px 0 0';
+    p.textContent = 'Chưa có mẫu cây nào được lưu (0 loại cây).';
+    wrap.appendChild(p);
+    return;
+  }
+
+  labels.forEach(label => {
+    const pill = document.createElement('div');
+    pill.className = 'class-pill';
+
+    const txt = document.createElement('span');
+    txt.textContent = label + ' (' + counts[label] + ' mẫu)';
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'pill-del';
+    del.title = 'Xóa nhãn này';
+    del.textContent = '×';
+    del.onclick = () => deletePlantClass(label);
+
+    pill.appendChild(txt);
+    pill.appendChild(del);
+    wrap.appendChild(pill);
+  });
+}
+
+function exportSamplesJSON() {
+  if (plantSamples.length === 0) {
+    alert('Chưa có mẫu cây nào để xuất.');
+    return;
+  }
+  const payload = { version: 1, exportedAt: new Date().toISOString(), samples: plantSamples };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'agritrace-plant-samples.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importSamplesJSON(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result));
+      const arr = Array.isArray(parsed) ? parsed : parsed.samples;
+      if (!Array.isArray(arr)) {
+        alert('Tệp JSON không đúng định dạng mẫu cây.');
+        return;
+      }
+      plantSamples = arr.filter(x => x && typeof x.label === 'string' && Array.isArray(x.vec));
+      savePlantSamples();
+      renderPlantSampleList();
+      analyzeOnce();
+      document.getElementById('camStatus').textContent = '✅ Đã nhập ' + plantSamples.length + ' mẫu cây.';
+    } catch (err) {
+      alert('Không đọc được tệp JSON: ' + err.message);
+    } finally {
+      event.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
+function applyDetectedCropToLog() {
+  if (!lastDetectedLabel) return;
+  openTab('voice');
+  const note = 'Kiểm tra thực địa ' + lotInfo.areaCong + ' ' + AREA_TYPES[lotInfo.areaType].short + ' ' + lastDetectedLabel;
+  document.getElementById('voiceText').value = note;
+  document.getElementById('voiceStatus').textContent = '📷 Đã nhận cây từ camera: ' + lastDetectedLabel + ' — hãy kiểm tra & lưu.';
+  showParsedForm({
+    date: todayISO(),
+    action: 'other',
+    material: 'Kiểm tra / Quan sát từ camera',
+    quantity: 1,
+    unit: 'lần',
+    areaCong: lotInfo.areaCong,
+    areaType: lotInfo.areaType,
+    variety: lastDetectedLabel,
+    warnings: ['Cây được điền tự động từ Camera AI — hãy chọn đúng loại hoạt động nếu bón phân/phun thuốc.']
+  }, 'Nhận diện từ camera');
+}
