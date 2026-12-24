@@ -15,7 +15,8 @@
     };
     window.addEventListener('error', function (e) {
       if (e && e.message && e.message.indexOf('Script error') === -1) {
-        window.__showBootError('Phát hiện lỗi JavaScript: ' + e.message + ' — hãy kiểm tra bạn đã tải đúng đủ 3 tệp index.html, script.js, style.css.');
+        var loc = e.lineno ? ' (dòng ' + e.lineno + ')' : '';
+        window.__showBootError('Phát hiện lỗi JavaScript: ' + e.message + loc + ' — kiểm tra lại tệp script.js.');
       }
     });
   </script>
@@ -495,14 +496,14 @@
     mô hình CNN thực địa, chữ ký số và đồng bộ ngoại tuyến.
   </footer>
 
-  <script src="script.js"></script>
+  <script src="script.js" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
   <script>
     setTimeout(function () {
-      if (!window.__agritraceLoaded) {
+      var box = document.getElementById('runtimeErrorBanner');
+      if (!window.__agritraceLoaded && box && box.hidden) {
         window.__showBootError(
-          'Không khởi chạy được tệp script.js! Kiểm tra trên GitHub: tệp script.js có nằm cùng thư mục với index.html, ' +
-          'đúng chữ thường "script.js" và không bị chép thiếu/thừa dòng khi dán không. ' +
-          'Cách an toàn nhất: tải lên lại 3 tệp gốc bằng nút Add file -> Upload files.'
+          'Tệp script.js đã tải nhưng chưa khởi chạy xong! Kiểm tra trên GitHub: tệp script.js có bị chép thiếu/thừa dòng khi dán không (bản chuẩn 1.897 dòng, dòng cuối là });). ' +
+          'Hoặc nhấn F12 -> Console để xem lỗi chi tiết.'
         );
       }
     }, 1500);
