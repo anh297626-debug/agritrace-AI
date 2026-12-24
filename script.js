@@ -1,7 +1,8 @@
-const STORAGE_KEY = 'agritrace_ledger_v2';
-const LOT_KEY = 'agritrace_lot_v2';
-const INIT_FLAG = 'agritrace_seeded_v2';
-const BACKUP_KEY = 'agritrace_tamper_backup_v2';
+const STORAGE_KEY = 'agritrace_ledger_v3';
+const LOT_KEY = 'agritrace_lot_v3';
+const INIT_FLAG = 'agritrace_seeded_v3';
+const BACKUP_KEY = 'agritrace_tamper_backup_v3';
+const PLANT_SAMPLES_KEY = 'agritrace_plant_samples_v3';
 const GENESIS_HASH = '0'.repeat(64);
 
 const AREA_TYPES = {
@@ -10,20 +11,54 @@ const AREA_TYPES = {
 };
 
 /*
+ * DANH MỤC ĐA CÂY TRỒNG AN GIANG & ĐBSCL
+ * Dùng chung cho Tab 1 (Nhật ký AI), Tab 2 (Camera nhận diện đa cây) & Tab 4 (Hộ chiếu xanh).
+ */
+const CROP_CATALOG = [
+  { group: 'Lúa gạo & Nếp', name: 'Lúa ST25', keywords: ['st25', 'st 25', 'lúa st25', 'lua st25'] },
+  { group: 'Lúa gạo & Nếp', name: 'Lúa ST24', keywords: ['st24', 'st 24', 'lúa st24', 'lua st24'] },
+  { group: 'Lúa gạo & Nếp', name: 'Lúa OM18', keywords: ['om18', 'om 18', 'lúa om18', 'lua om18'] },
+  { group: 'Lúa gạo & Nếp', name: 'Lúa OM5451', keywords: ['om5451', 'om 5451'] },
+  { group: 'Lúa gạo & Nếp', name: 'Lúa Đài Thơm 8', keywords: ['đài thơm 8', 'dai thom 8', 'dt8'] },
+  { group: 'Lúa gạo & Nếp', name: 'Lúa IR50404', keywords: ['ir50404', 'ir 50404', '50404'] },
+  { group: 'Lúa gạo & Nếp', name: 'Nếp An Giang', keywords: ['nếp an giang', 'nep an giang', 'lúa nếp', 'lua nep', 'nếp'] },
+
+  { group: 'Cây ăn trái', name: 'Xoài cát Hòa Lộc', keywords: ['xoài cát hòa lộc', 'xoai cat hoa loc', 'xoài cát', 'xoài keo', 'xoài', 'xoai'] },
+  { group: 'Cây ăn trái', name: 'Bưởi da xanh', keywords: ['bưởi da xanh', 'buoi da xanh', 'bưởi', 'buoi'] },
+  { group: 'Cây ăn trái', name: 'Sầu riêng Ri6', keywords: ['sầu riêng ri6', 'sau rieng ri6', 'sầu riêng', 'sau rieng'] },
+  { group: 'Cây ăn trái', name: 'Mít Thái', keywords: ['mít thái', 'mit thai', 'mít', 'mit'] },
+  { group: 'Cây ăn trái', name: 'Thanh long', keywords: ['thanh long'] },
+  { group: 'Cây ăn trái', name: 'Chôm chôm', keywords: ['chôm chôm', 'chom chom'] },
+  { group: 'Cây ăn trái', name: 'Nhãn', keywords: ['nhãn xuồng', 'nhan xuong', 'nhãn idor', 'nhãn', 'nhan'] },
+  { group: 'Cây ăn trái', name: 'Chuối', keywords: ['chuối', 'chuoi'] },
+  { group: 'Cây ăn trái', name: 'Dừa', keywords: ['dừa xiêm', 'dua xiem', 'dừa', 'dua'] },
+
+  { group: 'Rau màu & Hoa màu', name: 'Ớt', keywords: ['ớt chỉ thiên', 'ớt hiểm', 'ớt sừng', 'ớt', 'ot'] },
+  { group: 'Rau màu & Hoa màu', name: 'Cà chua', keywords: ['cà chua', 'ca chua'] },
+  { group: 'Rau màu & Hoa màu', name: 'Dưa leo', keywords: ['dưa leo', 'dua leo'] },
+  { group: 'Rau màu & Hoa màu', name: 'Dưa hấu', keywords: ['dưa hấu', 'dua hau'] },
+  { group: 'Rau màu & Hoa màu', name: 'Bắp (Ngô)', keywords: ['bắp nếp', 'bắp', 'ngô', 'bap'] },
+  { group: 'Rau màu & Hoa màu', name: 'Rau cải xanh', keywords: ['cải xanh', 'rau cải', 'rau màu', 'rau muống', 'rau'] },
+  { group: 'Rau màu & Hoa màu', name: 'Đậu phộng', keywords: ['đậu phộng', 'dau phong', 'lạc'] },
+  { group: 'Rau màu & Hoa màu', name: 'Sen', keywords: ['cây sen', 'hoa sen', 'gương sen', 'sen'] }
+];
+
+/*
  * BẢNG HỆ SỐ PHÁT THẢI MINH HỌA (kg CO2e)
  * Lưu ý quan trọng: Trước khi nộp báo cáo chính thức, hãy kiểm tra và thay thế bằng
- * hệ số từ nguồn tài liệu chính thức (IPCC, nghiên cứu AWD, hướng dẫn Bộ NN&PTNT...).
+ * hệ số từ nguồn tài liệu chính thức (IPCC, nghiên cứu AWD, hướng dẫn nông nghiệp).
  */
 const ACTION_DEFS = {
-  land_prep:           { label: 'Làm đất / Cày xới',            mode: 'm2',   actual: 0.012, trad: 0.015, defaultUnit: 'công' },
-  sowing:              { label: 'Gieo sạ',                      mode: 'unit', actual: 0.15,  trad: 0.18,  defaultUnit: 'kg'   },
-  fertilizer_organic:  { label: 'Bón phân hữu cơ',              mode: 'unit', actual: 0.25,  trad: 0.80,  defaultUnit: 'kg'   },
-  fertilizer_chemical: { label: 'Bón phân hóa học',             mode: 'unit', actual: 2.10,  trad: 2.10,  defaultUnit: 'kg'   },
-  water_awd:           { label: 'Tưới ngập - khô xen kẽ (AWD)', mode: 'm2',   actual: 0.015, trad: 0.045, defaultUnit: 'công' },
-  pesticide_bio:       { label: 'Phun chế phẩm sinh học',       mode: 'unit', actual: 0.45,  trad: 1.80,  defaultUnit: 'lít'  },
-  pesticide_chemical:  { label: 'Phun thuốc BVTV hóa học',      mode: 'unit', actual: 3.60,  trad: 3.60,  defaultUnit: 'lít'  },
-  harvest:             { label: 'Thu hoạch',                    mode: 'm2',   actual: 0.018, trad: 0.020, defaultUnit: 'công' },
-  other:               { label: 'Hoạt động khác',               mode: 'unit', actual: 1.00,  trad: 1.00,  defaultUnit: 'lần'  }
+  land_prep:           { label: 'Làm đất / Cày xới',               mode: 'm2',   actual: 0.012, trad: 0.015, defaultUnit: 'công' },
+  sowing:              { label: 'Gieo sạ / Xuống giống',           mode: 'unit', actual: 0.15,  trad: 0.18,  defaultUnit: 'kg'   },
+  fertilizer_organic:  { label: 'Bón phân hữu cơ',                 mode: 'unit', actual: 0.25,  trad: 0.80,  defaultUnit: 'kg'   },
+  fertilizer_chemical: { label: 'Bón phân hóa học',                mode: 'unit', actual: 2.10,  trad: 2.10,  defaultUnit: 'kg'   },
+  water_awd:           { label: 'Tưới ngập - khô xen kẽ (AWD)',    mode: 'm2',   actual: 0.015, trad: 0.045, defaultUnit: 'công' },
+  irrigation_drip:     { label: 'Tưới nhỏ giọt / Tiết kiệm nước',  mode: 'm2',   actual: 0.008, trad: 0.025, defaultUnit: 'công' },
+  pesticide_bio:       { label: 'Phun chế phẩm sinh học',          mode: 'unit', actual: 0.45,  trad: 1.80,  defaultUnit: 'lít'  },
+  pesticide_chemical:  { label: 'Phun thuốc BVTV hóa học',         mode: 'unit', actual: 3.60,  trad: 3.60,  defaultUnit: 'lít'  },
+  harvest:             { label: 'Thu hoạch',                       mode: 'm2',   actual: 0.018, trad: 0.020, defaultUnit: 'công' },
+  other:               { label: 'Hoạt động khác',                  mode: 'unit', actual: 1.00,  trad: 1.00,  defaultUnit: 'lần'  }
 };
 
 const MATERIAL_PATTERNS = [
@@ -45,6 +80,8 @@ const MATERIAL_PATTERNS = [
   ['kali', 'Phân kali'],
   ['chế phẩm sinh học', 'Chế phẩm sinh học'],
   ['che pham sinh hoc', 'Chế phẩm sinh học'],
+  ['tưới nhỏ giọt', 'Hệ thống tưới nhỏ giọt'],
+  ['tuoi nho giot', 'Hệ thống tưới nhỏ giọt'],
   ['thuốc đạo ôn', 'Thuốc trị đạo ôn'],
   ['đạo ôn', 'Thuốc trị đạo ôn'],
   ['thuốc rầy', 'Thuốc trị rầy nâu'],
@@ -53,26 +90,14 @@ const MATERIAL_PATTERNS = [
   ['thuốc sâu', 'Thuốc trừ sâu'],
   ['thuốc cỏ', 'Thuốc trừ cỏ'],
   ['thuốc bvtv', 'Thuốc BVTV'],
+  ['cây giống', 'Cây giống'],
   ['lúa giống', 'Lúa giống'],
-  ['giống', 'Lúa giống']
-];
-
-const VARIETY_PATTERNS = [
-  { regex: /st\s*25/i, label: 'ST25' },
-  { regex: /st\s*24/i, label: 'ST24' },
-  { regex: /om\s*18/i, label: 'OM18' },
-  { regex: /om\s*5451/i, label: 'OM5451' },
-  { regex: /ir\s*50404/i, label: 'IR50404' },
-  { regex: /đài thơm\s*8|dai thom\s*8/i, label: 'Đài Thơm 8' },
-  { regex: /nàng hoa\s*9|nang hoa\s*9/i, label: 'Nàng Hoa 9' },
-  { regex: /jasmine/i, label: 'Jasmine' },
-  { regex: /ds\s*1/i, label: 'DS1' },
-  { regex: /rvt/i, label: 'RVT' }
+  ['giống', 'Hạt / Cây giống']
 ];
 
 let lotInfo = {
   code: 'AG-ST25-2026',
-  variety: 'ST25',
+  variety: 'Lúa ST25',
   areaCong: 2,
   areaType: 'large'
 };
@@ -81,6 +106,16 @@ let ledger = [];
 let chainState = { valid: true, brokenIndex: -1, details: [] };
 let qrParamsFromUrl = null;
 let currentPassportUrl = '';
+
+// Biến cho Camera & nhận diện đa cây
+let camStream = null;
+let camFacing = 'environment';
+let camAutoScan = true;
+let camScanTimer = null;
+let camSourceMode = 'none'; // 'none' | 'video' | 'image'
+let plantSamples = []; // [{ label, vec, createdAt }]
+let lastDetectedLabel = '';
+let isBurstCapturing = false;
 
 function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
@@ -117,6 +152,63 @@ function shiftDateISO(daysAgo) {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return y + '-' + m + '-' + day;
+}
+
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function populateCropSelect(selectId, includeCustom) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  sel.innerHTML = '';
+
+  const groups = [];
+  CROP_CATALOG.forEach(item => {
+    if (groups.indexOf(item.group) === -1) groups.push(item.group);
+  });
+
+  groups.forEach(groupName => {
+    const og = document.createElement('optgroup');
+    og.label = groupName;
+    CROP_CATALOG.filter(x => x.group === groupName).forEach(crop => {
+      const opt = document.createElement('option');
+      opt.value = crop.name;
+      opt.textContent = crop.name;
+      og.appendChild(opt);
+    });
+    sel.appendChild(og);
+  });
+
+  if (includeCustom) {
+    const customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = 'Cây trồng khác (tự nhập)...';
+    sel.appendChild(customOpt);
+  }
+}
+
+function detectCropFromText(rawText) {
+  const lower = rawText.toLowerCase();
+  const candidates = [];
+  CROP_CATALOG.forEach(crop => {
+    crop.keywords.forEach(kw => {
+      candidates.push({ kw: kw, name: crop.name });
+    });
+  });
+  candidates.sort((a, b) => b.kw.length - a.kw.length);
+
+  for (let i = 0; i < candidates.length; i++) {
+    const kw = candidates[i].kw;
+    const isShort = kw.length <= 3;
+    if (isShort) {
+      const rx = new RegExp('(^|[\\s,.;:!?])' + escapeRegex(kw) + '($|[\\s,.;:!?])', 'i');
+      if (rx.test(lower)) return candidates[i].name;
+    } else if (lower.indexOf(kw) !== -1) {
+      return candidates[i].name;
+    }
+  }
+  return null;
 }
 
 function calcCarbon(action, qty, areaM2) {
@@ -212,38 +304,80 @@ async function verifyChain(entries) {
     else if (!linkOk) reason = 'Đứt liên kết với khối trước';
     else if (!hashOk) reason = 'Nội dung bị sửa sau khi băm';
 
-    details.push({ index: i, ok, linkOk, hashOk, reason });
+    details.push({ index: i, ok: ok, linkOk: linkOk, hashOk: hashOk, reason: reason });
     expectedPrev = entry.hash;
   }
 
-  return { valid, brokenIndex, details };
+  return { valid: valid, brokenIndex: brokenIndex, details: details };
 }
 
 function saveStorage() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
-  localStorage.setItem(LOT_KEY, JSON.stringify(lotInfo));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
+    localStorage.setItem(LOT_KEY, JSON.stringify(lotInfo));
+  } catch (err) {
+    // Bộ nhớ đầy hoặc chế độ riêng tư hạn chế
+  }
+}
+
+function savePlantSamples() {
+  try {
+    localStorage.setItem(PLANT_SAMPLES_KEY, JSON.stringify(plantSamples));
+  } catch (err) {
+    alert('Không lưu thêm được mẫu (bộ nhớ trình duyệt có thể đã đầy).');
+  }
 }
 
 function loadLotInputs() {
   document.getElementById('lotCode').value = lotInfo.code;
-  document.getElementById('lotVariety').value = lotInfo.variety;
   document.getElementById('lotArea').value = lotInfo.areaCong;
   document.getElementById('lotAreaType').value = lotInfo.areaType;
+
+  const sel = document.getElementById('lotCropSelect');
+  const customWrap = document.getElementById('lotCustomCropWrap');
+  const customInput = document.getElementById('lotCustomCrop');
+  const exists = CROP_CATALOG.some(c => c.name === lotInfo.variety);
+
+  if (exists) {
+    sel.value = lotInfo.variety;
+    customWrap.hidden = true;
+    customInput.value = '';
+  } else {
+    sel.value = '__custom__';
+    customWrap.hidden = false;
+    customInput.value = lotInfo.variety;
+  }
+}
+
+function onLotCropSelectChange() {
+  const sel = document.getElementById('lotCropSelect');
+  const customWrap = document.getElementById('lotCustomCropWrap');
+  if (sel.value === '__custom__') {
+    customWrap.hidden = false;
+    document.getElementById('lotCustomCrop').focus();
+  } else {
+    customWrap.hidden = true;
+  }
+  updateLotInfo();
 }
 
 function updateLotInfo() {
   const code = document.getElementById('lotCode').value.trim() || 'AG-ST25-2026';
-  const variety = document.getElementById('lotVariety').value.trim() || 'ST25';
+  const sel = document.getElementById('lotCropSelect').value;
+  let variety = sel;
+  if (sel === '__custom__') {
+    variety = document.getElementById('lotCustomCrop').value.trim() || 'Cây trồng khác';
+  }
   const areaCong = Math.max(0.1, parseFloat(document.getElementById('lotArea').value) || 2);
   const areaType = document.getElementById('lotAreaType').value === 'small' ? 'small' : 'large';
 
-  lotInfo = { code, variety, areaCong: round2(areaCong), areaType };
+  lotInfo = { code: code, variety: variety, areaCong: round2(areaCong), areaType: areaType };
   saveStorage();
   renderAll();
 }
 
 async function seedSampleData() {
-  lotInfo = { code: 'AG-ST25-2026', variety: 'ST25', areaCong: 2, areaType: 'large' };
+  lotInfo = { code: 'AG-ST25-2026', variety: 'Lúa ST25', areaCong: 2, areaType: 'large' };
   loadLotInputs();
 
   const samples = [
@@ -255,7 +389,7 @@ async function seedSampleData() {
       unit: 'công',
       areaCong: 2,
       areaType: 'large',
-      variety: 'ST25',
+      variety: 'Lúa ST25',
       rawText: 'Làm đất cày xới 2 công tầm lớn chuẩn bị gieo sạ lúa ST25'
     },
     {
@@ -266,7 +400,7 @@ async function seedSampleData() {
       unit: 'kg',
       areaCong: 2,
       areaType: 'large',
-      variety: 'ST25',
+      variety: 'Lúa ST25',
       rawText: 'Gieo sạ hàng 30 kg lúa giống ST25 cho 2 công tầm lớn'
     },
     {
@@ -277,7 +411,7 @@ async function seedSampleData() {
       unit: 'kg',
       areaCong: 2,
       areaType: 'large',
-      variety: 'ST25',
+      variety: 'Lúa ST25',
       rawText: 'Bón thúc 40 kg phân hữu cơ vi sinh cho 2 công tầm lớn lúa ST25'
     },
     {
@@ -288,7 +422,7 @@ async function seedSampleData() {
       unit: 'công',
       areaCong: 2,
       areaType: 'large',
-      variety: 'ST25',
+      variety: 'Lúa ST25',
       rawText: 'Xả nước rút ngập khô xen kẽ AWD 2 công tầm lớn lúa ST25'
     },
     {
@@ -299,7 +433,7 @@ async function seedSampleData() {
       unit: 'lít',
       areaCong: 2,
       areaType: 'large',
-      variety: 'ST25',
+      variety: 'Lúa ST25',
       rawText: 'Phun 1,5 lít chế phẩm sinh học cho 2 công tầm lớn'
     },
     {
@@ -310,7 +444,7 @@ async function seedSampleData() {
       unit: 'kg',
       areaCong: 2,
       areaType: 'large',
-      variety: 'ST25',
+      variety: 'Lúa ST25',
       rawText: 'Bón đón đòng 10 kg phân urê cho 2 công tầm lớn'
     },
     {
@@ -321,7 +455,7 @@ async function seedSampleData() {
       unit: 'công',
       areaCong: 2,
       areaType: 'large',
-      variety: 'ST25',
+      variety: 'Lúa ST25',
       rawText: 'Thu hoạch 2 công tầm lớn lúa ST25 đạt năng suất tốt'
     }
   ];
@@ -348,8 +482,15 @@ function openTab(tabId) {
   });
   const target = document.getElementById(tabId);
   if (target) target.classList.add('active');
+
+  if (tabId !== 'camera' && camStream) {
+    stopCamera();
+  }
 }
 
+/* ========================================================================
+ * TAB 1: NHẬT KÝ GIỌNG NÓI & BÓC TÁCH AI
+ * ======================================================================== */
 function startVoice() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   const status = document.getElementById('voiceStatus');
@@ -391,9 +532,11 @@ function parseAgriText(rawText) {
   const warnings = [];
   let matchedRules = 0;
 
-  // 1. Nhận diện hành động
   let action = 'other';
-  if (/awd|ngập\s*khô|ngap\s*kho|rút\s*nước|rut\s*nuoc|xả\s*nước|xa\s*nuoc|tưới|tuoi/.test(normalized)) {
+  if (/nhỏ\s*giọt|nho\s*giot|tiết\s*kiệm\s*nước|tiet\s*kiem\s*nuoc/.test(normalized)) {
+    action = 'irrigation_drip';
+    matchedRules++;
+  } else if (/awd|ngập\s*khô|ngap\s*kho|rút\s*nước|rut\s*nuoc|xả\s*nước|xa\s*nuoc|tưới|tuoi/.test(normalized)) {
     action = 'water_awd';
     matchedRules++;
   } else if (/sinh\s*học|sinh\s*hoc|thảo\s*mộc|nấm\s*xanh/.test(normalized)) {
@@ -409,18 +552,17 @@ function parseAgriText(rawText) {
   } else if (/urê|ure|đạm|dam|npk|dap|kali|phân\s*lân|hóa\s*học|hoa\s*hoc|bón\s*thúc|đón\s*đòng|bón\s*phân/.test(normalized)) {
     action = 'fertilizer_chemical';
     matchedRules++;
-  } else if (/gieo|sạ\s*hàng|xạ\s*lúa|xa\s*lua|\bsạ\b|cấy/.test(normalized)) {
+  } else if (/gieo|sạ\s*hàng|xạ\s*lúa|xa\s*lua|\bsạ\b|cấy|trồng\s*mới|xuống\s*giống/.test(normalized)) {
     action = 'sowing';
     matchedRules++;
   } else if (/cày|bừa|xới|làm\s*đất|lam\s*dat|cải\s*tạo\s*đất/.test(normalized)) {
     action = 'land_prep';
     matchedRules++;
-  } else if (/thu\s*hoạch|gặt|cắt\s*lúa|cat\s*lua/.test(normalized)) {
+  } else if (/thu\s*hoạch|gặt|cắt\s*lúa|hái|thu\s*hái/.test(normalized)) {
     action = 'harvest';
     matchedRules++;
   }
 
-  // 2. Nhận diện diện tích và loại công miền Tây
   let areaCong = lotInfo.areaCong;
   let areaType = lotInfo.areaType;
   const areaRegex = /(\d+(?:\.\d+)?)\s*(công\s*tầm\s*lớn|cong\s*tam\s*lon|công\s*lớn|cong\s*lon|tầm\s*lớn|tam\s*lon|công\s*tầm\s*nhỏ|cong\s*tam\s*nho|công\s*nhỏ|cong\s*nho|tầm\s*nhỏ|tam\s*nho|công|cong|hecta|ha|m²|m2)(?=$|[\s,.;:!?])/i;
@@ -449,7 +591,6 @@ function parseAgriText(rawText) {
     }
   }
 
-  // 3. Nhận diện số lượng và đơn vị vật tư
   const def = ACTION_DEFS[action] || ACTION_DEFS.other;
   let qty = def.mode === 'm2' ? areaCong : 1;
   let unit = def.defaultUnit;
@@ -458,7 +599,7 @@ function parseAgriText(rawText) {
   const qtyMatch = normalized.match(qtyRegex);
 
   if (qtyMatch) {
-    let val = parseFloat(qtyMatch[1]);
+    const val = parseFloat(qtyMatch[1]);
     const rawUnit = qtyMatch[2].toLowerCase();
     matchedRules++;
 
@@ -489,37 +630,33 @@ function parseAgriText(rawText) {
     warnings.push('Chưa thấy rõ số lượng vật tư — vui lòng nhập tay trước khi lưu.');
   }
 
-  // 4. Nhận diện vật tư
   let material = def.label;
   for (let i = 0; i < MATERIAL_PATTERNS.length; i++) {
-    if (normalized.includes(MATERIAL_PATTERNS[i][0])) {
+    if (normalized.indexOf(MATERIAL_PATTERNS[i][0]) !== -1) {
       material = MATERIAL_PATTERNS[i][1];
       matchedRules++;
       break;
     }
   }
 
-  // 5. Nhận diện giống lúa
   let variety = lotInfo.variety;
-  for (let i = 0; i < VARIETY_PATTERNS.length; i++) {
-    if (VARIETY_PATTERNS[i].regex.test(rawText)) {
-      variety = VARIETY_PATTERNS[i].label;
-      matchedRules++;
-      break;
-    }
+  const detectedCrop = detectCropFromText(rawText);
+  if (detectedCrop) {
+    variety = detectedCrop;
+    matchedRules++;
   }
 
   return {
     date: todayISO(),
-    action,
-    material,
+    action: action,
+    material: material,
     quantity: round2(qty),
-    unit,
+    unit: unit,
     areaCong: round2(areaCong),
-    areaType,
-    variety,
-    warnings,
-    matchedRules
+    areaType: areaType,
+    variety: variety,
+    warnings: warnings,
+    matchedRules: matchedRules
   };
 }
 
@@ -596,7 +733,7 @@ function updateParsedPreview() {
 
 async function saveEntry() {
   if (localStorage.getItem(BACKUP_KEY)) {
-    const proceed = confirm('Chuỗi hiện đang bị cảnh báo sửa lén. Bạn vẫn muốn ghi tiếp khối mới (cảnh báo cũ vẫn giữ nguyên)?');
+    const proceed = confirm('Chuỗi hiện đang bị cảnh báo sửa lén. Bạn vẫn muốn ghi tiếp khối mới?');
     if (!proceed) return;
   }
 
@@ -646,474 +783,3 @@ async function clearAllData() {
   saveStorage();
   await refreshVerificationAndUI();
 }
-
-async function simulateTamper() {
-  if (ledger.length === 0) {
-    alert('Chưa có bản ghi nào để giả lập. Hãy bấm "Nạp lại mẫu ST25" trước.');
-    return;
-  }
-
-  if (!localStorage.getItem(BACKUP_KEY)) {
-    localStorage.setItem(BACKUP_KEY, JSON.stringify(ledger));
-  }
-
-  const targetIdx = ledger.findIndex(item => item.action === 'fertilizer_chemical');
-  const idx = targetIdx !== -1 ? targetIdx : Math.floor(ledger.length / 2);
-
-  ledger[idx].quantity = round2(Number(ledger[idx].quantity) + 25);
-  ledger[idx].material = ledger[idx].material + ' [ĐÃ BỊ SỬA LÉN]';
-  ledger[idx].co2e = round2(Number(ledger[idx].co2e) + 52.5);
-
-  saveStorage();
-  await refreshVerificationAndUI();
-}
-
-async function undoTamper() {
-  const backup = localStorage.getItem(BACKUP_KEY);
-  if (!backup) return;
-  try {
-    ledger = JSON.parse(backup);
-    localStorage.removeItem(BACKUP_KEY);
-    saveStorage();
-    await refreshVerificationAndUI();
-  } catch (err) {
-    alert('Không khôi phục được bản sao lưu.');
-  }
-}
-
-function exportJSON() {
-  const payload = { lot: lotInfo, exportedAt: new Date().toISOString(), ledger };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'agritrace-' + lotInfo.code.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function importJSON(event) {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = async () => {
-    try {
-      const parsed = JSON.parse(String(reader.result));
-      const importedLedger = Array.isArray(parsed) ? parsed : parsed.ledger;
-      if (!Array.isArray(importedLedger)) {
-        alert('Tệp JSON không đúng cấu trúc sổ cái AgriTrace.');
-        return;
-      }
-      if (parsed.lot && parsed.lot.code) {
-        lotInfo = {
-          code: String(parsed.lot.code),
-          variety: String(parsed.lot.variety || 'ST25'),
-          areaCong: round2(Number(parsed.lot.areaCong) || 2),
-          areaType: parsed.lot.areaType === 'small' ? 'small' : 'large'
-        };
-        loadLotInputs();
-      }
-      ledger = importedLedger;
-      localStorage.removeItem(BACKUP_KEY);
-      saveStorage();
-      await refreshVerificationAndUI();
-    } catch (err) {
-      alert('Không đọc được tệp JSON: ' + err.message);
-    } finally {
-      event.target.value = '';
-    }
-  };
-  reader.readAsText(file);
-}
-
-function computeTotals() {
-  let actual = 0;
-  let trad = 0;
-  ledger.forEach(item => {
-    actual += Number(item.co2e) || 0;
-    trad += Number(item.tradCo2e) || Number(item.co2e) || 0;
-  });
-  actual = round2(actual);
-  trad = round2(trad);
-  const saved = round2(Math.max(0, trad - actual));
-  const savedPct = trad > 0 ? Math.round((saved / trad) * 100) : 0;
-  return { actual, trad, saved, savedPct };
-}
-
-function buildPassportUrl(totals) {
-  const base = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-    ? window.location.origin + window.location.pathname
-    : 'https://anh297626-debug.github.io/agritrace-AI/';
-
-  const headHash = ledger.length > 0 ? ledger[ledger.length - 1].hash.slice(0, 12) : 'none';
-  const areaObj = AREA_TYPES[lotInfo.areaType] || AREA_TYPES.large;
-  const totalM2 = Math.round(lotInfo.areaCong * areaObj.m2);
-
-  const params = new URLSearchParams({
-    tab: 'passport',
-    lot: lotInfo.code,
-    var: lotInfo.variety,
-    m2: String(totalM2),
-    cnt: String(ledger.length),
-    co2: String(totals.actual),
-    trad: String(totals.trad),
-    h: headHash,
-    ok: chainState.valid ? '1' : '0'
-  });
-
-  return base + '?' + params.toString();
-}
-
-function copyQrLink() {
-  if (!currentPassportUrl) return;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(currentPassportUrl).then(() => {
-      alert('Đã sao chép đường link Hộ chiếu xanh!');
-    }).catch(() => {
-      prompt('Sao chép đường link bên dưới:', currentPassportUrl);
-    });
-  } else {
-    prompt('Sao chép đường link bên dưới:', currentPassportUrl);
-  }
-}
-
-function renderTab1Logs() {
-  const container = document.getElementById('logList');
-  container.innerHTML = '';
-
-  if (ledger.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'note-muted';
-    empty.textContent = 'Chưa có bản ghi nào. Bấm "Nạp lại mẫu ST25" hoặc đọc câu nhật ký phía trên.';
-    container.appendChild(empty);
-    return;
-  }
-
-  for (let i = ledger.length - 1; i >= 0; i--) {
-    const item = ledger[i];
-    const check = chainState.details[i];
-    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
-
-    const card = document.createElement('div');
-    card.className = 'log-item' + (check && !check.ok ? ' log-tampered' : '');
-
-    const head = document.createElement('div');
-    head.className = 'log-head';
-
-    const title = document.createElement('strong');
-    title.textContent = '#' + (i + 1) + ' • ' + def.label;
-
-    const dateSpan = document.createElement('span');
-    dateSpan.className = 'log-date';
-    dateSpan.textContent = formatDateVN(item.date);
-
-    head.appendChild(title);
-    head.appendChild(dateSpan);
-
-    const detail = document.createElement('div');
-    detail.className = 'log-detail';
-    detail.textContent =
-      item.material + ' — ' + formatNum(item.quantity) + ' ' + item.unit +
-      ' | ' + Number(item.areaM2).toLocaleString('vi-VN') + ' m² (' + item.variety + ')' +
-      ' | ' + formatNum(item.co2e) + ' kg CO₂e';
-
-    card.appendChild(head);
-    card.appendChild(detail);
-
-    if (check && !check.ok) {
-      const warn = document.createElement('div');
-      warn.className = 'tamper-note';
-      warn.textContent = '🚨 ' + check.reason;
-      card.appendChild(warn);
-    }
-
-    container.appendChild(card);
-  }
-}
-
-function renderTab2Ledger(totals) {
-  const banner = document.getElementById('chainBanner');
-  if (ledger.length === 0) {
-    banner.className = 'alert-banner alert-info';
-    banner.textContent = 'Sổ cái đang trống. Hãy thêm bản ghi mới hoặc nạp bộ mẫu ST25.';
-  } else if (chainState.valid) {
-    banner.className = 'alert-banner alert-ok';
-    banner.textContent = '✅ Chuỗi SHA-256 nguyên vẹn (' + ledger.length + '/' + ledger.length + ' khối hợp lệ).';
-  } else {
-    banner.className = 'alert-banner alert-error';
-    banner.textContent = '🚨 PHÁT HIỆN ĐỨT CHUỖI tại khối #' + (chainState.brokenIndex + 1) + '! Dữ liệu đã bị sửa đổi trái phép.';
-  }
-
-  document.getElementById('statBlocks').textContent = String(ledger.length);
-  document.getElementById('statTotalCo2').textContent = formatNum(totals.actual) + ' kg';
-  document.getElementById('statSavedPct').textContent = totals.savedPct + '%';
-
-  document.getElementById('btnUndoTamper').hidden = !localStorage.getItem(BACKUP_KEY);
-
-  // QR Code
-  currentPassportUrl = buildPassportUrl(totals);
-  const qrLink = document.getElementById('qrLink');
-  qrLink.href = currentPassportUrl;
-  document.getElementById('qrUrlText').textContent = currentPassportUrl;
-
-  const qrImg = document.getElementById('qrImage');
-  const qrFallback = document.getElementById('qrFallback');
-  qrFallback.hidden = true;
-  qrImg.hidden = false;
-  qrImg.onerror = () => {
-    qrImg.hidden = true;
-    qrFallback.hidden = false;
-  };
-  qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(currentPassportUrl);
-
-  // Ledger blocks oldest -> newest
-  const list = document.getElementById('ledgerList');
-  list.innerHTML = '';
-
-  if (ledger.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'note-muted';
-    empty.textContent = 'Chưa có khối nào trong sổ cái.';
-    list.appendChild(empty);
-    return;
-  }
-
-  ledger.forEach((item, i) => {
-    const check = chainState.details[i];
-    const ok = check ? check.ok : false;
-    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
-
-    const block = document.createElement('div');
-    block.className = 'block-card ' + (ok ? 'block-ok' : 'block-bad');
-
-    const top = document.createElement('div');
-    top.className = 'block-top';
-
-    const title = document.createElement('strong');
-    title.textContent = 'Khối #' + (i + 1) + ' — ' + def.label + ' (' + formatDateVN(item.date) + ')';
-
-    const badge = document.createElement('span');
-    badge.className = 'badge ' + (ok ? 'badge-ok' : 'badge-bad');
-    badge.textContent = check ? check.reason : 'Không rõ';
-
-    top.appendChild(title);
-    top.appendChild(badge);
-
-    const body = document.createElement('div');
-    body.className = 'block-body';
-    body.textContent = item.material + ' (' + formatNum(item.quantity) + ' ' + item.unit + ', ' + formatNum(item.co2e) + ' kg CO₂e)';
-
-    const prevLine = document.createElement('div');
-    prevLine.className = 'hash-line mono';
-    prevLine.textContent = 'prev: ' + shortHash(item.prevHash);
-
-    const hashLine = document.createElement('div');
-    hashLine.className = 'hash-line mono';
-    hashLine.textContent = 'hash: ' + shortHash(item.hash);
-
-    block.appendChild(top);
-    block.appendChild(body);
-    block.appendChild(prevLine);
-    block.appendChild(hashLine);
-    list.appendChild(block);
-  });
-}
-
-function renderTab3Passport(totals) {
-  const scanBanner = document.getElementById('qrScanBanner');
-  let displayLot = lotInfo.code;
-  let displayVar = lotInfo.variety;
-  const areaObj = AREA_TYPES[lotInfo.areaType] || AREA_TYPES.large;
-  let displayM2 = Math.round(lotInfo.areaCong * areaObj.m2);
-  let displayCnt = ledger.length;
-  let displayHash = ledger.length > 0 ? ledger[ledger.length - 1].hash.slice(0, 12) : '—';
-  let displayValid = chainState.valid;
-  let displayActual = totals.actual;
-  let displayTrad = totals.trad;
-
-  if (qrParamsFromUrl) {
-    displayLot = qrParamsFromUrl.lot || displayLot;
-    displayVar = qrParamsFromUrl.var || displayVar;
-    displayM2 = Number(qrParamsFromUrl.m2) || displayM2;
-    displayCnt = Number(qrParamsFromUrl.cnt) || displayCnt;
-    displayHash = qrParamsFromUrl.h || displayHash;
-    displayValid = qrParamsFromUrl.ok === '1';
-    displayActual = Number(qrParamsFromUrl.co2);
-    displayTrad = Number(qrParamsFromUrl.trad);
-    if (!Number.isFinite(displayActual)) displayActual = totals.actual;
-    if (!Number.isFinite(displayTrad)) displayTrad = totals.trad;
-
-    scanBanner.hidden = false;
-    scanBanner.className = 'alert-banner ' + (displayValid ? 'alert-info' : 'alert-error');
-    scanBanner.textContent =
-      'Đã mở từ mã QR — Lô ' + displayLot + ' (' + displayCnt + ' mốc, hash ' + displayHash + '). ' +
-      'Bản demo tĩnh hiển thị tóm tắt từ tham số QR và dòng thời gian mẫu trên thiết bị này.';
-  } else {
-    scanBanner.hidden = true;
-  }
-
-  const displaySaved = round2(Math.max(0, displayTrad - displayActual));
-  const displaySavedPct = displayTrad > 0 ? Math.round((displaySaved / displayTrad) * 100) : 0;
-
-  document.getElementById('ppLotCode').textContent = displayLot;
-  document.getElementById('ppVariety').textContent = displayVar;
-  document.getElementById('ppArea').textContent = Number(displayM2).toLocaleString('vi-VN') + ' m²';
-  document.getElementById('ppRecordCount').textContent = String(displayCnt);
-  document.getElementById('ppShortHash').textContent = displayHash;
-
-  const badge = document.getElementById('ppStatusBadge');
-  if (displayCnt === 0) {
-    badge.className = 'badge badge-info';
-    badge.textContent = 'Chưa có dữ liệu';
-  } else if (displayValid) {
-    badge.className = 'badge badge-ok';
-    badge.textContent = 'Xác thực SHA-256';
-  } else {
-    badge.className = 'badge badge-bad';
-    badge.textContent = 'Cảnh báo sửa dữ liệu';
-  }
-
-  // Kiểm tra thời gian cách ly thuốc BVTV hóa học (tham khảo)
-  const safety = document.getElementById('ppSafetyBadge');
-  const chemSprays = ledger.filter(x => x.action === 'pesticide_chemical').sort((a, b) => a.date.localeCompare(b.date));
-  const harvests = ledger.filter(x => x.action === 'harvest').sort((a, b) => a.date.localeCompare(b.date));
-
-  if (chemSprays.length === 0) {
-    safety.className = 'safety-box safety-ok';
-    safety.textContent = '✅ Không ghi nhận thuốc BVTV hóa học trong danh sách hiện tại.';
-  } else {
-    const lastSpray = new Date(chemSprays[chemSprays.length - 1].date + 'T00:00:00');
-    const refDate = harvests.length > 0
-      ? new Date(harvests[harvests.length - 1].date + 'T00:00:00')
-      : new Date();
-    const diffDays = Math.floor((refDate - lastSpray) / 86400000);
-    if (diffDays < 14) {
-      safety.className = 'safety-box safety-warn';
-      safety.textContent = '⚠️ Có ghi nhận thuốc BVTV hóa học gần đây (' + Math.max(0, diffDays) + ' ngày) — cần đối chiếu thời gian cách ly trên nhãn trước khi thu hoạch.';
-    } else {
-      safety.className = 'safety-box safety-ok';
-      safety.textContent = '✅ Lần phun thuốc BVTV gần nhất cách đây ' + diffDays + ' ngày (vui lòng đối chiếu nhãn thuốc thực tế).';
-    }
-  }
-
-  // Biểu đồ thanh so sánh Carbon
-  document.getElementById('ppCarbonActual').textContent = formatNum(displayActual) + ' kg CO₂e';
-  document.getElementById('ppCarbonTrad').textContent = formatNum(displayTrad) + ' kg CO₂e';
-  document.getElementById('ppCarbonSaved').textContent = formatNum(displaySaved) + ' kg CO₂e';
-  document.getElementById('ppSavedPct').textContent = displaySavedPct + '%';
-
-  const maxVal = Math.max(displayActual, displayTrad, 1);
-  document.getElementById('ppBarActual').style.width = Math.round((displayActual / maxVal) * 100) + '%';
-  document.getElementById('ppBarTrad').style.width = Math.round((displayTrad / maxVal) * 100) + '%';
-
-  // Timeline
-  const timeline = document.getElementById('ppTimeline');
-  timeline.innerHTML = '';
-
-  if (ledger.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'note-muted';
-    empty.textContent = 'Chưa có mốc canh tác nào.';
-    timeline.appendChild(empty);
-    return;
-  }
-
-  ledger.forEach((item, i) => {
-    const check = chainState.details[i];
-    const ok = check ? check.ok : true;
-    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
-
-    const row = document.createElement('div');
-    row.className = 'tl-item';
-
-    const dot = document.createElement('span');
-    dot.className = 'tl-dot ' + (ok ? 'tl-ok' : 'tl-bad');
-
-    const content = document.createElement('div');
-    content.className = 'tl-content';
-
-    const dateEl = document.createElement('div');
-    dateEl.className = 'tl-date';
-    dateEl.textContent = formatDateVN(item.date) + ' • Khối #' + (i + 1);
-
-    const titleEl = document.createElement('div');
-    titleEl.className = 'tl-title';
-    titleEl.textContent = def.label + ' — ' + item.material;
-
-    const metaEl = document.createElement('div');
-    metaEl.className = 'tl-meta';
-    metaEl.textContent =
-      formatNum(item.quantity) + ' ' + item.unit + ' | ' +
-      formatNum(item.co2e) + ' kg CO₂e' + (ok ? '' : ' | 🚨 ' + check.reason);
-
-    content.appendChild(dateEl);
-    content.appendChild(titleEl);
-    content.appendChild(metaEl);
-
-    row.appendChild(dot);
-    row.appendChild(content);
-    timeline.appendChild(row);
-  });
-}
-
-function renderAll() {
-  const totals = computeTotals();
-  renderTab1Logs();
-  renderTab2Ledger(totals);
-  renderTab3Passport(totals);
-}
-
-async function refreshVerificationAndUI() {
-  chainState = await verifyChain(ledger);
-  renderAll();
-}
-
-function readUrlParams() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('tab') === 'passport') {
-    if (params.get('lot')) {
-      qrParamsFromUrl = {
-        lot: params.get('lot'),
-        var: params.get('var'),
-        m2: params.get('m2'),
-        cnt: params.get('cnt'),
-        co2: params.get('co2'),
-        trad: params.get('trad'),
-        h: params.get('h'),
-        ok: params.get('ok')
-      };
-    }
-    openTab('passport');
-  }
-}
-
-document.addEventListener('DOMContentLoaded', async () => {
-  try {
-    const savedLot = localStorage.getItem(LOT_KEY);
-    if (savedLot) lotInfo = Object.assign(lotInfo, JSON.parse(savedLot));
-  } catch (err) {
-    // Giữ giá trị mặc định nếu dữ liệu lỗi
-  }
-  loadLotInputs();
-
-  try {
-    const savedLedger = localStorage.getItem(STORAGE_KEY);
-    if (savedLedger) ledger = JSON.parse(savedLedger);
-  } catch (err) {
-    ledger = [];
-  }
-
-  readUrlParams();
-
-  if (ledger.length === 0 && !localStorage.getItem(INIT_FLAG)) {
-    try {
-      await seedSampleData();
-    } catch (err) {
-      document.getElementById('chainBanner').className = 'alert-banner alert-error';
-      document.getElementById('chainBanner').textContent = err.message;
-    }
-  } else {
-    await refreshVerificationAndUI();
-  }
-});
