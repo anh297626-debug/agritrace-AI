@@ -28,9 +28,27 @@
 
   <div class="container">
     <div id="voice" class="tab active">
+      <div id="voice" class="tab active">
       <h2>Nhật ký canh tác bằng giọng nói</h2>
-      <p>Khu vực này sẽ thêm nút ghi âm và tự động tách dữ liệu.</p>
+      <p style="color:#4b5563; font-size:14px;">Bấm nút bên dưới để đọc nhật ký (ví dụ: <i>"Hôm nay bón 20kg phân hữu cơ cho 2 công lúa ST25"</i>).</p>
+      <button id="btnRecord" onclick="startVoice()" style="background:#dc2626; color:white; border:none; padding:12px 20px; border-radius:8px; font-size:16px; cursor:pointer; font-weight:bold;">
+        🎤 Bấm để nói
+      </button>
+      <span id="voiceStatus" style="margin-left:10px; font-weight:bold; color:#166534;"></span>
+      
+      <textarea id="voiceText" rows="3" placeholder="Nội dung giọng nói sẽ hiện ở đây..." style="width:100%; margin-top:15px; padding:10px; border-radius:6px; border:1px solid #ccc; box-sizing:border-box; font-size:15px;"></textarea>
+      
+      <button onclick="saveLog()" style="margin-top:10px; background:#166534; color:white; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; font-weight:bold;">
+        💾 Lưu vào nhật ký
+      </button>
+
+      <div id="logList" style="margin-top:20px; border-top:1px solid #e5e7eb; padding-top:10px;">
+        <h3 style="margin:0 0 10px 0;">Nhật ký đã ghi:</h3>
+        <p id="emptyLog" style="color:#6b7280; font-style:italic;">Chưa có bản ghi nào.</p>
+      </div>
     </div>
+    
+
 
     <div id="hash" class="tab">
       <h2>Sổ cái Hash-chain & Mã QR</h2>
@@ -47,6 +65,39 @@
     function openTab(id) {
       document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
       document.getElementById(id).classList.add('active');
+    }
+    let logs = [];
+
+    function startVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert("Trình duyệt chưa hỗ trợ ghi âm trực tiếp (hãy dùng Chrome/Edge hoặc gõ tay vào ô).");
+        return;
+      }
+      const recognition = new SpeechRec();
+      recognition.lang = 'vi-VN';
+      const status = document.getElementById('voiceStatus');
+      status.innerText = "Đang nghe...";
+      recognition.start();
+
+      recognition.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        document.getElementById('voiceText').value = text;
+        status.innerText = "✅ Đã nhận diện!";
+      };
+      recognition.onerror = () => { status.innerText = "❌ Lỗi mic, thử lại nhé."; };
+    }
+
+    function saveLog() {
+      const text = document.getElementById('voiceText').value.trim();
+      if (!text) return;
+      const time = new Date().toLocaleString('vi-VN');
+      logs.unshift({ time, text });
+      document.getElementById('voiceText').value = '';
+      
+      const list = document.getElementById('logList');
+      list.innerHTML = '<h3 style="margin:0 0 10px 0;">Nhật ký đã ghi:</h3>' + 
+        logs.map(item => `<div style="background:#f0fdf4; border-left:4px solid #16a34a; padding:10px; margin-bottom:8px; border-radius:4px;"><b>${item.time}:</b> ${item.text}</div>`).join('');
     }
   </script>
 </body>
