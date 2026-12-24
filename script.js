@@ -783,6 +783,7 @@ async function clearAllData() {
   saveStorage();
   await refreshVerificationAndUI();
 }
+
 /* ========================================================================
  * TAB 2: CAMERA QUAY TRỰC TIẾP & NHẬN DIỆN ĐA CÂY (KNN TRÊN TRÌNH DUYỆT)
  * ======================================================================== */
@@ -1408,3 +1409,489 @@ function applyDetectedCropToLog() {
     warnings: ['Cây được điền tự động từ Camera AI — hãy chọn đúng loại hoạt động nếu bón phân/phun thuốc.']
   }, 'Nhận diện từ camera');
 }
+
+/* ========================================================================
+ * TAB 3: SỔ CÁI SHA-256 & MÃ QR
+ * ======================================================================== */
+async function simulateTamper() {
+  if (ledger.length === 0) {
+    alert('Chưa có bản ghi nào để giả lập. Hãy bấm "Nạp lại mẫu ST25" trước.');
+    return;
+  }
+
+  if (!localStorage.getItem(BACKUP_KEY)) {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(ledger));
+  }
+
+  const targetIdx = ledger.findIndex(item => item.action === 'fertilizer_chemical');
+  const idx = targetIdx !== -1 ? targetIdx : Math.floor(ledger.length / 2);
+
+  ledger[idx].quantity = round2(Number(ledger[idx].quantity) + 25);
+  ledger[idx].material = ledger[idx].material + ' [ĐÃ BỊ SỬA LÉN]';
+  ledger[idx].co2e = round2(Number(ledger[idx].co2e) + 52.5);
+
+  saveStorage();
+  await refreshVerificationAndUI();
+}
+
+async function undoTamper() {
+  const backup = localStorage.getItem(BACKUP_KEY);
+  if (!backup) return;
+  try {
+    ledger = JSON.parse(backup);
+    localStorage.removeItem(BACKUP_KEY);
+    saveStorage();
+    await refreshVerificationAndUI();
+  } catch (err) {
+    alert('Không khôi phục được bản sao lưu.');
+  }
+}
+
+function exportJSON() {
+  const payload = { lot: lotInfo, exportedAt: new Date().toISOString(), ledger: ledger };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'agritrace-' + lotInfo.code.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importJSON(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(String(reader.result));
+      const importedLedger = Array.isArray(parsed) ? parsed : parsed.ledger;
+      if (!Array.isArray(importedLedger)) {
+        alert('Tệp JSON không đúng cấu trúc sổ cái AgriTrace.');
+        return;
+      }
+      if (parsed.lot && parsed.lot.code) {
+        lotInfo = {
+          code: String(parsed.lot.code),
+          variety: String(parsed.lot.variety || 'Lúa ST25'),
+          areaCong: round2(Number(parsed.lot.areaCong) || 2),
+          areaType: parsed.lot.areaType === 'small' ? 'small' : 'large'
+        };
+        loadLotInputs();
+      }
+      ledger = importedLedger;
+      localStorage.removeItem(BACKUP_KEY);
+      saveStorage();
+      await refreshVerificationAndUI();
+    } catch (err) {
+      alert('Không đọc được tệp JSON: ' + err.message);
+    } finally {
+      event.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
+function computeTotals() {
+  let actual = 0;
+  let trad = 0;
+  ledger.forEach(item => {
+    actual += Number(item.co2e) || 0;
+    trad += Number(item.tradCo2e) || Number(item.co2e) || 0;
+  });
+  actual = round2(actual);
+  trad = round2(trad);
+  const saved = round2(Math.max(0, trad - actual));
+  const savedPct = trad > 0 ? Math.round((saved / trad) * 100) : 0;
+  return { actual: actual, trad: trad, saved: saved, savedPct: savedPct };
+}
+
+function buildPassportUrl(totals) {
+  const base = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+    ? window.location.origin + window.location.pathname
+    : 'https://anh297626-debug.github.io/agritrace-AI/';
+
+  const headHash = ledger.length > 0 ? ledger[ledger.length - 1].hash.slice(0, 12) : 'none';
+  const areaObj = AREA_TYPES[lotInfo.areaType] || AREA_TYPES.large;
+  const totalM2 = Math.round(lotInfo.areaCong * areaObj.m2);
+
+  const params = new URLSearchParams({
+    tab: 'passport',
+    lot: lotInfo.code,
+    var: lotInfo.variety,
+    m2: String(totalM2),
+    cnt: String(ledger.length),
+    co2: String(totals.actual),
+    trad: String(totals.trad),
+    h: headHash,
+    ok: chainState.valid ? '1' : '0'
+  });
+
+  return base + '?' + params.toString();
+}
+
+function copyQrLink() {
+  if (!currentPassportUrl) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(currentPassportUrl).then(() => {
+      alert('Đã sao chép đường link Hộ chiếu xanh!');
+    }).catch(() => {
+      prompt('Sao chép đường link bên dưới:', currentPassportUrl);
+    });
+  } else {
+    prompt('Sao chép đường link bên dưới:', currentPassportUrl);
+  }
+}
+
+function renderTab1Logs() {
+  const container = document.getElementById('logList');
+  container.innerHTML = '';
+
+  if (ledger.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'note-muted';
+    empty.textContent = 'Chưa có bản ghi nào. Bấm "Nạp lại mẫu ST25" hoặc đọc câu nhật ký phía trên.';
+    container.appendChild(empty);
+    return;
+  }
+
+  for (let i = ledger.length - 1; i >= 0; i--) {
+    const item = ledger[i];
+    const check = chainState.details[i];
+    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
+
+    const card = document.createElement('div');
+    card.className = 'log-item' + (check && !check.ok ? ' log-tampered' : '');
+
+    const head = document.createElement('div');
+    head.className = 'log-head';
+
+    const title = document.createElement('strong');
+    title.textContent = '#' + (i + 1) + ' • ' + def.label;
+
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'log-date';
+    dateSpan.textContent = formatDateVN(item.date);
+
+    head.appendChild(title);
+    head.appendChild(dateSpan);
+
+    const detail = document.createElement('div');
+    detail.className = 'log-detail';
+    detail.textContent =
+      item.material + ' — ' + formatNum(item.quantity) + ' ' + item.unit +
+      ' | ' + Number(item.areaM2).toLocaleString('vi-VN') + ' m² (' + item.variety + ')' +
+      ' | ' + formatNum(item.co2e) + ' kg CO₂e';
+
+    card.appendChild(head);
+    card.appendChild(detail);
+
+    if (check && !check.ok) {
+      const warn = document.createElement('div');
+      warn.className = 'tamper-note';
+      warn.textContent = '🚨 ' + check.reason;
+      card.appendChild(warn);
+    }
+
+    container.appendChild(card);
+  }
+}
+
+function renderTab2Ledger(totals) {
+  const banner = document.getElementById('chainBanner');
+  if (ledger.length === 0) {
+    banner.className = 'alert-banner alert-info';
+    banner.textContent = 'Sổ cái đang trống. Hãy thêm bản ghi mới hoặc nạp bộ mẫu ST25.';
+  } else if (chainState.valid) {
+    banner.className = 'alert-banner alert-ok';
+    banner.textContent = '✅ Chuỗi SHA-256 nguyên vẹn (' + ledger.length + '/' + ledger.length + ' khối hợp lệ).';
+  } else {
+    banner.className = 'alert-banner alert-error';
+    banner.textContent = '🚨 PHÁT HIỆN ĐỨT CHUỖI tại khối #' + (chainState.brokenIndex + 1) + '! Dữ liệu đã bị sửa đổi trái phép.';
+  }
+
+  document.getElementById('statBlocks').textContent = String(ledger.length);
+  document.getElementById('statTotalCo2').textContent = formatNum(totals.actual) + ' kg';
+  document.getElementById('statSavedPct').textContent = totals.savedPct + '%';
+
+  document.getElementById('btnUndoTamper').hidden = !localStorage.getItem(BACKUP_KEY);
+
+  currentPassportUrl = buildPassportUrl(totals);
+  const qrLink = document.getElementById('qrLink');
+  qrLink.href = currentPassportUrl;
+  document.getElementById('qrUrlText').textContent = currentPassportUrl;
+
+  const qrImg = document.getElementById('qrImage');
+  const qrFallback = document.getElementById('qrFallback');
+  qrFallback.hidden = true;
+  qrImg.hidden = false;
+  qrImg.onerror = () => {
+    qrImg.hidden = true;
+    qrFallback.hidden = false;
+  };
+  qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(currentPassportUrl);
+
+  const list = document.getElementById('ledgerList');
+  list.innerHTML = '';
+
+  if (ledger.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'note-muted';
+    empty.textContent = 'Chưa có khối nào trong sổ cái.';
+    list.appendChild(empty);
+    return;
+  }
+
+  ledger.forEach((item, i) => {
+    const check = chainState.details[i];
+    const ok = check ? check.ok : false;
+    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
+
+    const block = document.createElement('div');
+    block.className = 'block-card ' + (ok ? 'block-ok' : 'block-bad');
+
+    const top = document.createElement('div');
+    top.className = 'block-top';
+
+    const title = document.createElement('strong');
+    title.textContent = 'Khối #' + (i + 1) + ' — ' + def.label + ' (' + formatDateVN(item.date) + ')';
+
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (ok ? 'badge-ok' : 'badge-bad');
+    badge.textContent = check ? check.reason : 'Không rõ';
+
+    top.appendChild(title);
+    top.appendChild(badge);
+
+    const body = document.createElement('div');
+    body.className = 'block-body';
+    body.textContent = item.material + ' • ' + item.variety + ' (' + formatNum(item.quantity) + ' ' + item.unit + ', ' + formatNum(item.co2e) + ' kg CO₂e)';
+
+    const prevLine = document.createElement('div');
+    prevLine.className = 'hash-line mono';
+    prevLine.textContent = 'prev: ' + shortHash(item.prevHash);
+
+    const hashLine = document.createElement('div');
+    hashLine.className = 'hash-line mono';
+    hashLine.textContent = 'hash: ' + shortHash(item.hash);
+
+    block.appendChild(top);
+    block.appendChild(body);
+    block.appendChild(prevLine);
+    block.appendChild(hashLine);
+    list.appendChild(block);
+  });
+}
+
+function renderTab3Passport(totals) {
+  const scanBanner = document.getElementById('qrScanBanner');
+  let displayLot = lotInfo.code;
+  let displayVar = lotInfo.variety;
+  const areaObj = AREA_TYPES[lotInfo.areaType] || AREA_TYPES.large;
+  let displayM2 = Math.round(lotInfo.areaCong * areaObj.m2);
+  let displayCnt = ledger.length;
+  let displayHash = ledger.length > 0 ? ledger[ledger.length - 1].hash.slice(0, 12) : '—';
+  let displayValid = chainState.valid;
+  let displayActual = totals.actual;
+  let displayTrad = totals.trad;
+
+  if (qrParamsFromUrl) {
+    displayLot = qrParamsFromUrl.lot || displayLot;
+    displayVar = qrParamsFromUrl.var || displayVar;
+    displayM2 = Number(qrParamsFromUrl.m2) || displayM2;
+    displayCnt = Number(qrParamsFromUrl.cnt) || displayCnt;
+    displayHash = qrParamsFromUrl.h || displayHash;
+    displayValid = qrParamsFromUrl.ok === '1';
+
+    const rawCo2 = qrParamsFromUrl.co2;
+    const rawTrad = qrParamsFromUrl.trad;
+    displayActual = rawCo2 !== null && rawCo2 !== '' && Number.isFinite(Number(rawCo2)) ? Number(rawCo2) : totals.actual;
+    displayTrad = rawTrad !== null && rawTrad !== '' && Number.isFinite(Number(rawTrad)) ? Number(rawTrad) : totals.trad;
+
+    scanBanner.hidden = false;
+    scanBanner.className = 'alert-banner ' + (displayValid ? 'alert-info' : 'alert-error');
+    scanBanner.textContent =
+      'Đã mở từ mã QR — Lô ' + displayLot + ' (' + displayCnt + ' mốc, hash ' + displayHash + '). ' +
+      'Bản demo tĩnh hiển thị tóm tắt từ tham số QR và dòng thời gian mẫu trên thiết bị này.';
+  } else {
+    scanBanner.hidden = true;
+  }
+
+  const displaySaved = round2(Math.max(0, displayTrad - displayActual));
+  const displaySavedPct = displayTrad > 0 ? Math.round((displaySaved / displayTrad) * 100) : 0;
+
+  document.getElementById('ppLotCode').textContent = displayLot;
+  document.getElementById('ppVariety').textContent = displayVar;
+  document.getElementById('ppArea').textContent = Number(displayM2).toLocaleString('vi-VN') + ' m²';
+  document.getElementById('ppRecordCount').textContent = String(displayCnt);
+  document.getElementById('ppShortHash').textContent = displayHash;
+
+  const badge = document.getElementById('ppStatusBadge');
+  if (displayCnt === 0) {
+    badge.className = 'badge badge-info';
+    badge.textContent = 'Chưa có dữ liệu';
+  } else if (displayValid) {
+    badge.className = 'badge badge-ok';
+    badge.textContent = 'Xác thực SHA-256';
+  } else {
+    badge.className = 'badge badge-bad';
+    badge.textContent = 'Cảnh báo sửa dữ liệu';
+  }
+
+  const safety = document.getElementById('ppSafetyBadge');
+  const chemSprays = ledger.filter(x => x.action === 'pesticide_chemical').sort((a, b) => a.date.localeCompare(b.date));
+  const harvests = ledger.filter(x => x.action === 'harvest').sort((a, b) => a.date.localeCompare(b.date));
+
+  if (chemSprays.length === 0) {
+    safety.className = 'safety-box safety-ok';
+    safety.textContent = '✅ Không ghi nhận thuốc BVTV hóa học trong danh sách hiện tại.';
+  } else {
+    const lastSpray = new Date(chemSprays[chemSprays.length - 1].date + 'T00:00:00');
+    const refDate = harvests.length > 0
+      ? new Date(harvests[harvests.length - 1].date + 'T00:00:00')
+      : new Date();
+    const diffDays = Math.floor((refDate - lastSpray) / 86400000);
+    if (diffDays < 14) {
+      safety.className = 'safety-box safety-warn';
+      safety.textContent = '⚠️ Có ghi nhận thuốc BVTV hóa học gần đây (' + Math.max(0, diffDays) + ' ngày) — cần đối chiếu thời gian cách ly trên nhãn trước khi thu hoạch.';
+    } else {
+      safety.className = 'safety-box safety-ok';
+      safety.textContent = '✅ Lần phun thuốc BVTV gần nhất cách đây ' + diffDays + ' ngày (vui lòng đối chiếu nhãn thuốc thực tế).';
+    }
+  }
+
+  document.getElementById('ppCarbonActual').textContent = formatNum(displayActual) + ' kg CO₂e';
+  document.getElementById('ppCarbonTrad').textContent = formatNum(displayTrad) + ' kg CO₂e';
+  document.getElementById('ppCarbonSaved').textContent = formatNum(displaySaved) + ' kg CO₂e';
+  document.getElementById('ppSavedPct').textContent = displaySavedPct + '%';
+
+  const maxVal = Math.max(displayActual, displayTrad, 1);
+  document.getElementById('ppBarActual').style.width = Math.round((displayActual / maxVal) * 100) + '%';
+  document.getElementById('ppBarTrad').style.width = Math.round((displayTrad / maxVal) * 100) + '%';
+
+  const timeline = document.getElementById('ppTimeline');
+  timeline.innerHTML = '';
+
+  if (ledger.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'note-muted';
+    empty.textContent = 'Chưa có mốc canh tác nào.';
+    timeline.appendChild(empty);
+    return;
+  }
+
+  ledger.forEach((item, i) => {
+    const check = chainState.details[i];
+    const ok = check ? check.ok : true;
+    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
+
+    const row = document.createElement('div');
+    row.className = 'tl-item';
+
+    const dot = document.createElement('span');
+    dot.className = 'tl-dot ' + (ok ? 'tl-ok' : 'tl-bad');
+
+    const content = document.createElement('div');
+    content.className = 'tl-content';
+
+    const dateEl = document.createElement('div');
+    dateEl.className = 'tl-date';
+    dateEl.textContent = formatDateVN(item.date) + ' • Khối #' + (i + 1) + ' • ' + item.variety;
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'tl-title';
+    titleEl.textContent = def.label + ' — ' + item.material;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'tl-meta';
+    metaEl.textContent =
+      formatNum(item.quantity) + ' ' + item.unit + ' | ' +
+      formatNum(item.co2e) + ' kg CO₂e' + (ok ? '' : ' | 🚨 ' + check.reason);
+
+    content.appendChild(dateEl);
+    content.appendChild(titleEl);
+    content.appendChild(metaEl);
+
+    row.appendChild(dot);
+    row.appendChild(content);
+    timeline.appendChild(row);
+  });
+}
+
+function renderAll() {
+  const totals = computeTotals();
+  renderTab1Logs();
+  renderTab2Ledger(totals);
+  renderTab3Passport(totals);
+}
+
+async function refreshVerificationAndUI() {
+  chainState = await verifyChain(ledger);
+  renderAll();
+}
+
+function readUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('tab') === 'passport') {
+    if (params.get('lot')) {
+      qrParamsFromUrl = {
+        lot: params.get('lot'),
+        var: params.get('var'),
+        m2: params.get('m2'),
+        cnt: params.get('cnt'),
+        co2: params.get('co2'),
+        trad: params.get('trad'),
+        h: params.get('h'),
+        ok: params.get('ok')
+      };
+    }
+    openTab('passport');
+  } else if (params.get('tab') === 'camera') {
+    openTab('camera');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  window.__agritraceLoaded = true;
+
+  populateCropSelect('lotCropSelect', true);
+  populateCropSelect('trainCropSelect', false);
+
+  try {
+    const savedLot = localStorage.getItem(LOT_KEY);
+    if (savedLot) lotInfo = Object.assign(lotInfo, JSON.parse(savedLot));
+  } catch (err) {
+    // Giữ giá trị mặc định
+  }
+  loadLotInputs();
+
+  try {
+    const savedSamples = localStorage.getItem(PLANT_SAMPLES_KEY);
+    if (savedSamples) plantSamples = JSON.parse(savedSamples);
+  } catch (err) {
+    plantSamples = [];
+  }
+  renderPlantSampleList();
+
+  try {
+    const savedLedger = localStorage.getItem(STORAGE_KEY);
+    if (savedLedger) ledger = JSON.parse(savedLedger);
+  } catch (err) {
+    ledger = [];
+  }
+
+  readUrlParams();
+
+  if (ledger.length === 0 && !localStorage.getItem(INIT_FLAG)) {
+    try {
+      await seedSampleData();
+    } catch (err) {
+      document.getElementById('chainBanner').className = 'alert-banner alert-error';
+      document.getElementById('chainBanner').textContent = err.message;
+      renderAll();
+    }
+  } else {
+    await refreshVerificationAndUI();
+  }
+});
