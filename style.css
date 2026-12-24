@@ -18,7 +18,7 @@ body {
 }
 
 .header-inner {
-  max-width: 860px;
+  max-width: 920px;
   margin: 0 auto;
 }
 
@@ -30,13 +30,13 @@ body {
 
 .app-header p {
   margin: 6px 0 0;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   opacity: 0.92;
 }
 
 .tab-nav {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   background: #15803d;
   padding: 10px 12px;
@@ -47,16 +47,14 @@ body {
 }
 
 .nav-btn {
-  flex: 1;
-  max-width: 220px;
   min-height: 44px;
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -72,7 +70,7 @@ body {
 }
 
 .container {
-  max-width: 860px;
+  max-width: 920px;
   margin: 18px auto 28px;
   padding: 0 12px;
 }
@@ -96,7 +94,7 @@ h2 {
 }
 
 h3 {
-  margin: 16px 0 10px;
+  margin: 14px 0 8px;
   color: #14532d;
   font-size: 1.05rem;
 }
@@ -106,6 +104,12 @@ h3 {
   color: #4b5563;
   font-size: 0.9rem;
   margin: 0 0 14px;
+}
+
+.note-small {
+  font-size: 0.82rem;
+  opacity: 0.85;
+  margin-top: 6px;
 }
 
 .card-soft {
@@ -207,10 +211,15 @@ textarea:focus {
   padding: 10px 16px;
   border: none;
   border-radius: 8px;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btn-sm {
@@ -226,6 +235,11 @@ textarea:focus {
 
 .btn-primary {
   background: #0f766e;
+  color: #ffffff;
+}
+
+.btn-secondary {
+  background: #1d4ed8;
   color: #ffffff;
 }
 
@@ -303,6 +317,176 @@ textarea:focus {
   font-size: 0.88rem;
 }
 
+/* CAMERA SCANNER */
+.cam-stage {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto 12px;
+  aspect-ratio: 4 / 3;
+  background: #0f172a;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #166534;
+}
+
+.cam-stage video,
+.cam-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cam-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cam-reticle {
+  width: 68%;
+  height: 68%;
+  border: 3px dashed #4ade80;
+  border-radius: 14px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+
+.reticle-label {
+  background: rgba(20, 83, 45, 0.88);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.cam-placeholder {
+  color: #e2e8f0;
+  text-align: center;
+  padding: 20px;
+  font-size: 0.94rem;
+}
+
+.cam-ph-icon {
+  font-size: 2.5rem;
+  margin-bottom: 6px;
+}
+
+.pred-hero {
+  background: #ffffff;
+  border: 1px solid #86efac;
+  border-left: 5px solid #16a34a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-weight: 700;
+  color: #14532d;
+  font-size: 0.98rem;
+  margin-bottom: 10px;
+}
+
+.pred-bars {
+  margin-bottom: 10px;
+}
+
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.metric-chip {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+}
+
+.metric-chip span {
+  display: block;
+  font-size: 0.76rem;
+  color: #4b5563;
+}
+
+.metric-chip strong {
+  font-size: 1rem;
+  color: #14532d;
+}
+
+.health-note {
+  background: #f1f5f9;
+  color: #334155;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.86rem;
+}
+
+.health-ok {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.health-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.class-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.class-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid #86efac;
+  border-radius: 999px;
+  padding: 5px 8px 5px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.pill-del {
+  background: #166534;
+  color: #ffffff;
+  border: none;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  line-height: 18px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.honest-note {
+  margin-top: 12px;
+  background: #fef3c7;
+  border-left: 4px solid #d97706;
+  color: #78350f;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 0.84rem;
+}
+
+/* LISTS, LEDGER & PASSPORT */
 .section-divider {
   margin-top: 22px;
   border-top: 1px solid #e5e7eb;
@@ -363,7 +547,7 @@ textarea:focus {
   border-radius: 10px;
   font-weight: 700;
   margin-bottom: 14px;
-  font-size: 0.93rem;
+  font-size: 0.92rem;
 }
 
 .alert-ok {
@@ -595,20 +779,20 @@ textarea:focus {
 }
 
 .bar-group {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .bar-label-row {
   display: flex;
   justify-content: space-between;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   margin-bottom: 4px;
   gap: 8px;
 }
 
 .bar-track {
   width: 100%;
-  height: 16px;
+  height: 15px;
   background: #e5e7eb;
   border-radius: 999px;
   overflow: hidden;
@@ -617,7 +801,7 @@ textarea:focus {
 .bar-fill {
   height: 100%;
   border-radius: 999px;
-  transition: width 0.35s ease;
+  transition: width 0.25s ease;
 }
 
 .bar-green {
@@ -691,7 +875,7 @@ textarea:focus {
 }
 
 .app-footer {
-  max-width: 860px;
+  max-width: 920px;
   margin: 0 auto 24px;
   padding: 0 12px;
   text-align: center;
@@ -700,10 +884,18 @@ textarea:focus {
 }
 
 @media (max-width: 640px) {
+  .tab-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .form-grid,
   .stats-grid,
   .passport-grid {
     grid-template-columns: 1fr;
+  }
+
+  .metrics-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .qr-panel {
@@ -718,10 +910,5 @@ textarea:focus {
 
   .tab {
     padding: 14px;
-  }
-
-  .nav-btn {
-    font-size: 0.84rem;
-    padding: 8px 6px;
   }
 }
