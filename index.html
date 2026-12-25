@@ -4,19 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AgriTrace AI - Camera nhận diện đa cây, Carbon &amp; Sổ cái SHA-256</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+  </style>
   <script>
     window.__agritraceLoaded = false;
+    window.__pendingBootError = '';
     window.__showBootError = function (msg) {
       var box = document.getElementById('runtimeErrorBanner');
-      if (!box) return;
+      if (!box) {
+        if (!window.__pendingBootError) window.__pendingBootError = msg;
+        return;
+      }
+      if (!box.hidden && box.textContent) return;
       box.hidden = false;
       box.textContent = msg;
     };
     window.addEventListener('error', function (e) {
       if (e && e.message && e.message.indexOf('Script error') === -1) {
         var loc = e.lineno ? ' (dòng ' + e.lineno + ')' : '';
-        window.__showBootError('Phát hiện lỗi JavaScript: ' + e.message + loc + ' — kiểm tra lại tệp script.js.');
+        var file = e.filename ? ' trong ' + e.filename.split('/').pop() : '';
+        window.__showBootError('Phát hiện lỗi JavaScript: ' + e.message + file + loc + ' — kiểm tra lại tệp script.js.');
       }
     });
   </script>
@@ -361,7 +373,7 @@
         Bấm thử <strong>Giả lập sửa lén</strong> để xem hệ thống phát hiện đứt chuỗi ngay lập tức.
       </p>
 
-      <div id="chainBanner" class="alert-banner alert-ok">Đang kiểm tra chuỗi băm...</div>
+      <div id="chainBanner" class="alert-banner alert-info">Đang kiểm tra chuỗi băm...</div>
 
       <div class="stats-grid">
         <div class="stat-box">
@@ -396,7 +408,14 @@
 
       <div class="qr-panel card-soft">
         <div class="qr-img-wrap">
-          <img id="qrImage" alt="Mã QR mở Hộ chiếu xanh" width="210" height="210">
+          <img
+            id="qrImage"
+            src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&amp;margin=8&amp;data=https%3A%2F%2Fanh297626-debug.github.io%2Fagritrace-AI%2F%3Ftab%3Dpassport"
+            alt="Mã QR mở Hộ chiếu xanh"
+            width="210"
+            height="210"
+            onerror="this.hidden=true; var f=document.getElementById('qrFallback'); if(f) f.hidden=false;"
+          >
           <div id="qrFallback" class="qr-fallback" hidden>
             Không tải được ảnh QR (có thể do đang mất mạng). Bạn vẫn mở được trực tiếp bằng đường link bên cạnh.
           </div>
@@ -407,9 +426,9 @@
             Quét bằng camera điện thoại để mở thẳng <strong>Tab Hộ chiếu xanh</strong>. Mã QR chỉ chứa đường link và
             tham số xác thực rút gọn để dễ quét nhanh.
           </p>
-          <div id="qrUrlText" class="url-preview"></div>
+          <div id="qrUrlText" class="url-preview">https://anh297626-debug.github.io/agritrace-AI/?tab=passport</div>
           <div class="mini-actions">
-            <a id="qrLink" class="btn btn-success btn-sm" href="#passport">Mở Hộ chiếu</a>
+            <a id="qrLink" class="btn btn-success btn-sm" href="?tab=passport">Mở Hộ chiếu</a>
             <button type="button" class="btn btn-ghost btn-sm" onclick="copyQrLink()">Sao chép link</button>
           </div>
         </div>
@@ -498,9 +517,12 @@
 
   <script src="script.js" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
   <script>
+    if (window.__pendingBootError) {
+      window.__showBootError(window.__pendingBootError);
+    }
     setTimeout(function () {
       var box = document.getElementById('runtimeErrorBanner');
-      if (!window.__agritraceLoaded && box && box.hidden) {
+      if (!window.__agritraceLoaded && (!box || box.hidden)) {
         window.__showBootError(
           'Tệp script.js đã tải nhưng chưa khởi chạy xong! Kiểm tra trên GitHub: tệp script.js có bị chép thiếu/thừa dòng khi dán không (bản chuẩn 1.897 dòng, dòng cuối là });). ' +
           'Hoặc nhấn F12 -> Console để xem lỗi chi tiết.'
