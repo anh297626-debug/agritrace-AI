@@ -31,9 +31,16 @@
     });
   </script>
 </head>
-<body>
+<body data-role="farmer">
   <!-- TOPBAR & NAVIGATION -->
-  <header class="app-topbar">
+  <div class="role-toggle-bar">
+    <span>Góc nhìn hiện tại:</span>
+    <div class="role-switch">
+      <button class="role-btn active" id="btnRoleFarmer" onclick="switchRole('farmer')">Nông dân</button>
+      <button class="role-btn" id="btnRoleHtx" onclick="switchRole('htx')">Quản trị HTX</button>
+    </div>
+  </div>
+  <header class="app-topbar htx-only">
     <div class="topbar-inner">
       <div class="brand-group">
         <div class="brand-mark" aria-hidden="true">
@@ -99,6 +106,71 @@
     <!-- ================================================================
          TAB 1: NHẬT KÝ GIỌNG NÓI & BÓC TÁCH AI
          ================================================================ -->
+
+    <!-- ================================================================
+         GIAO DIỆN SIÊU GỌN CHO NÔNG DÂN (Mặc định hiển thị)
+         ================================================================ -->
+    <div id="farmerView">
+      <div class="farmer-hero">
+        <h2 class="farmer-greeting">Chào buổi sáng, chú Tư!</h2>
+        <p class="farmer-lot-info">Lô AG-ST25-2026 • 2 công lớn Lúa ST25</p>
+
+        <div class="farmer-metrics">
+          <div class="fm-box">
+            <div class="fm-val fm-safe" id="fmActivityCount">0</div>
+            <div class="fm-label">Việc đã lưu<br>trong vụ này</div>
+          </div>
+          <div class="fm-box">
+            <div class="fm-val fm-safe" id="fmSafeDays">An toàn</div>
+            <div class="fm-label">Cách ly thuốc<br>BVTV hóa học</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <button class="qa-btn" onclick="quickLog('water_awd', 'Rút nước AWD')">
+          <div class="qa-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+          Rút nước
+        </button>
+        <button class="qa-btn" onclick="quickLog('fertilizer_organic', 'Bón phân hữu cơ')">
+          <div class="qa-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+          </div>
+          Bón phân
+        </button>
+        <button class="qa-btn" onclick="quickLog('pesticide_bio', 'Phun chế phẩm sinh học')">
+          <div class="qa-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/></svg>
+          </div>
+          Xịt thuốc
+        </button>
+        <button class="qa-btn" onclick="switchRole('htx'); openTab('camera');">
+          <div class="qa-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </div>
+          Chụp ảnh AI
+        </button>
+      </div>
+
+      <h3 style="margin-bottom: 12px; font-size:1.05rem;">Lịch canh tác tham khảo từ HTX</h3>
+      <div class="task-card">
+        <div class="task-left">
+          <h4>Bón thúc đợt 2 (Đón đòng)</h4>
+          <p>Khuyến nghị: 10kg Urê / 2 công lớn</p>
+        </div>
+        <button class="task-btn" onclick="quickLog('fertilizer_chemical', 'Bón đón đòng 10kg Urê')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg>
+          Đã bón xong
+        </button>
+      </div>
+
+      <h3 style="margin-top: 26px; margin-bottom: 12px; font-size:1.05rem;">Ghi nhận gần nhất của chú</h3>
+      <div id="farmerLogList"></div>
+    </div>
+
+    <div class="htx-only">
     <section id="voice" class="tab active">
       <div class="section-header">
         <h2>Nhật ký canh tác &amp; Bóc tách AI</h2>
@@ -672,7 +744,13 @@
         </div>
       </div>
     </section>
+      </div>
   </main>
+
+  <div id="toastUndo" class="toast-undo" hidden>
+    <span id="toastMsg">Đã lưu</span>
+    <button class="toast-undo-btn" onclick="undoLastFarmerLog()">Hoàn tác (Xóa)</button>
+  </div>
 
   <footer class="app-footer">
     AgriTrace AI (bản demo tĩnh trên GitHub Pages). Triển khai thực tế sẽ bổ sung tài khoản HTX, máy chủ CSDL,

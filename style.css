@@ -597,6 +597,7 @@ textarea:focus {
   font-size: 0.94rem;
 }
 
+/* Primary & Success: unified Deep Delta Green */
 .btn-primary,
 .btn-success {
   background: var(--brand-900);
@@ -611,6 +612,7 @@ textarea:focus {
   border-color: var(--brand-950);
 }
 
+/* Secondary & Ghost: crisp white outline */
 .btn-secondary,
 .btn-ghost {
   background: #ffffff;
@@ -625,6 +627,7 @@ textarea:focus {
   color: var(--text-primary);
 }
 
+/* Voice Button: calm outline emerald-slate (avoid screaming red at rest) */
 .btn-voice {
   background: var(--brand-50);
   border-color: var(--brand-border);
@@ -636,6 +639,7 @@ textarea:focus {
   border-color: #86efac;
 }
 
+/* Danger: refined muted crimson outline, solid on hover */
 .btn-danger {
   background: #ffffff;
   border-color: #fca5a5;
@@ -648,6 +652,7 @@ textarea:focus {
   color: #ffffff;
 }
 
+/* Subtle text link button (prevents orphan wrapped buttons) */
 .btn-link {
   background: transparent;
   border-color: transparent;
@@ -767,6 +772,7 @@ textarea:focus {
   min-height: 1.2em;
 }
 
+/* Parsed AI Review Box */
 .parsed-card {
   margin-bottom: 16px;
   background: var(--bg-surface);
@@ -822,6 +828,7 @@ textarea:focus {
   color: var(--text-primary);
 }
 
+/* Log List */
 .section-divider {
   margin-top: 22px;
 }
@@ -897,7 +904,7 @@ textarea:focus {
 }
 
 /* ========================================================================
- * TAB 2 — CAMERA WORKSPACE
+ * TAB 2 — CAMERA WORKSPACE (2-Column Desktop) & COLLAPSIBLE TRAINER
  * ======================================================================== */
 .cam-workspace {
   display: grid;
@@ -1204,6 +1211,7 @@ textarea:focus {
   margin: 0;
 }
 
+/* Ledger Block Cards */
 .block-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
@@ -1251,6 +1259,7 @@ textarea:focus {
   word-break: break-all;
 }
 
+/* QR Card (Sticky Right Sidebar) */
 .qr-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
@@ -1326,6 +1335,7 @@ textarea:focus {
   grid-column: 1 / -1;
 }
 
+/* Isolated Security Test Box */
 .security-sandbox {
   background: var(--bg-surface);
   border: 1px dashed #fca5a5;
@@ -1357,7 +1367,7 @@ textarea:focus {
 }
 
 /* ========================================================================
- * TAB 4 — DIGITAL GREEN PASSPORT
+ * TAB 4 — DIGITAL GREEN PASSPORT (Export Certificate Style)
  * ======================================================================== */
 .passport-shell {
   max-width: 780px;
@@ -1454,6 +1464,7 @@ textarea:focus {
   color: #fef9c3;
 }
 
+/* Bars (shared by Tab 2 KNN predictions & Tab 4 Carbon comparison) */
 .bar-group {
   margin-bottom: 11px;
 }
@@ -1506,6 +1517,7 @@ textarea:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* Timeline */
 .timeline-section {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
@@ -1587,6 +1599,9 @@ textarea:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* ========================================================================
+ * FOOTER
+ * ======================================================================== */
 .app-footer {
   max-width: 1080px;
   margin: 0 auto 28px;
@@ -1598,6 +1613,9 @@ textarea:focus {
   line-height: 1.5;
 }
 
+/* ========================================================================
+ * RESPONSIVE BREAKPOINTS
+ * ======================================================================== */
 @media (max-width: 860px) {
   .cam-workspace,
   .ledger-workspace {
@@ -1693,4 +1711,116 @@ textarea:focus {
   .drawer-summary {
     padding: 12px 14px;
   }
+}
+
+/* ========================================================================
+ * ROLE TOGGLE (Nông Dân / HTX)
+ * ======================================================================== */
+.role-toggle-bar {
+  background: var(--brand-950);
+  color: #fff;
+  padding: 8px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 0.82rem;
+}
+.role-switch {
+  display: flex;
+  background: rgba(255,255,255,0.15);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+}
+.role-btn {
+  appearance: none; background: transparent; border: none;
+  color: rgba(255,255,255,0.7); padding: 5px 14px;
+  border-radius: var(--radius-pill); font-size: 0.8rem;
+  font-weight: 700; cursor: pointer; transition: all 0.2s ease;
+}
+.role-btn.active {
+  background: #ffffff; color: var(--brand-950);
+}
+body[data-role="farmer"] .htx-only {
+  display: none !important;
+}
+
+/* ========================================================================
+ * FARMER DASHBOARD
+ * ======================================================================== */
+.farmer-hero {
+  background: var(--brand-900); color: #fff;
+  border-radius: var(--radius-lg); padding: 22px 24px;
+  margin-bottom: 16px; box-shadow: var(--shadow-sm);
+  background-image: radial-gradient(circle at 100% 0%, rgba(255,255,255,0.12) 0%, transparent 40%);
+}
+.farmer-greeting { font-size: 1.35rem; font-weight: 800; margin: 0 0 6px; letter-spacing:-0.02em;}
+.farmer-lot-info { font-size: 0.9rem; color: rgba(255,255,255,0.85); margin: 0; }
+.farmer-metrics {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px;
+}
+.fm-box {
+  background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+  border-radius: var(--radius-md); padding: 14px;
+}
+.fm-val { font-size: 1.5rem; font-weight: 800; line-height: 1; margin-bottom: 6px; }
+.fm-label { font-size: 0.78rem; color: rgba(255,255,255,0.75); line-height: 1.35; font-weight:600; }
+.fm-safe { color: #86efac; }
+.fm-warn { color: #fde047; }
+
+.quick-actions {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 26px;
+}
+.qa-btn {
+  background: #fff; border: 1px solid var(--border-light);
+  border-radius: var(--radius-md); padding: 16px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  font-size: 0.78rem; font-weight: 700; color: var(--text-secondary);
+  cursor: pointer; box-shadow: var(--shadow-xs); text-align: center;
+  transition: all 0.15s ease;
+}
+.qa-btn:hover { border-color: var(--brand-border); color: var(--brand-900); background: var(--brand-50); transform:translateY(-2px); }
+.qa-icon {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: var(--bg-muted); display: grid; place-items: center; color: var(--text-muted);
+}
+.qa-icon svg { width: 22px; height: 22px; stroke-width: 2; }
+.qa-btn:hover .qa-icon { background: var(--brand-100); color: var(--brand-700); }
+
+.task-card {
+  background: #fff; border: 1px solid var(--border-light);
+  border-left: 4px solid var(--brand-700); border-radius: var(--radius-md);
+  padding: 16px 18px; margin-bottom: 12px; box-shadow: var(--shadow-xs);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap:wrap;
+}
+.task-left h4 { margin: 0 0 6px; font-size: 1rem; color: var(--text-primary); }
+.task-left p { margin: 0; font-size: 0.85rem; color: var(--text-secondary); }
+.task-btn {
+  background: var(--brand-50); color: var(--brand-900);
+  border: 1px solid var(--brand-border); padding: 10px 18px;
+  border-radius: var(--radius-sm); font-weight: 700; font-size: 0.9rem;
+  cursor: pointer; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  transition: 0.15s;
+}
+.task-btn:hover { background: var(--brand-100); border-color:#86efac; }
+
+.toast-undo {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: #0f172a; color: #fff; padding: 12px 16px; border-radius: var(--radius-md);
+  font-size: 0.88rem; font-weight: 500; display: flex; align-items: center; gap: 18px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.25); z-index: 100;
+  animation: slideUp 0.3s ease; white-space:nowrap;
+}
+@keyframes slideUp { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+.toast-undo-btn {
+  background: rgba(255,255,255,0.15); border: none; color: #fff; padding: 6px 12px;
+  border-radius: 6px; font-weight: 600; cursor: pointer; font-size:0.8rem;
+}
+.toast-undo-btn:hover { background: rgba(255,255,255,0.25); }
+
+@media (max-width: 640px) {
+  .quick-actions { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .qa-btn { flex-direction: row; text-align: left; padding: 12px 14px; gap: 12px; }
+  .qa-icon { width: 36px; height: 36px; }
+  .qa-icon svg { width: 18px; height: 18px; }
 }

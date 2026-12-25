@@ -1918,3 +1918,111 @@ if (document.readyState === 'loading') {
 } else {
   initApp();
 }
+
+/* ========================================================================
+ * EXTENSION: ROLE TOGGLE (NÔNG DÂN 1-CHẠM / HTX QUẢN TRỊ)
+ * ======================================================================== */
+function switchRole(role) {
+  document.body.setAttribute('data-role', role);
+  document.getElementById('btnRoleFarmer').className = 'role-btn ' + (role === 'farmer' ? 'active' : '');
+  document.getElementById('btnRoleHtx').className = 'role-btn ' + (role === 'htx' ? 'active' : '');
+
+  if (role === 'farmer') {
+    document.getElementById('farmerView').style.display = 'block';
+    renderFarmerDashboard();
+  } else {
+    document.getElementById('farmerView').style.display = 'none';
+    openTab('voice'); // Mở lại tab 1 của HTX
+  }
+}
+
+let farmerUndoBackup = null;
+
+async function quickLog(action, material) {
+  farmerUndoBackup = JSON.stringify(ledger);
+
+  const fields = {
+    date: todayISO(),
+    action: action,
+    material: material,
+    quantity: 1, // Mặc định 1 lần/công/gói để lưu nhanh
+    unit: 'lần',
+    areaCong: lotInfo.areaCong,
+    areaType: lotInfo.areaType,
+    variety: lotInfo.variety,
+    rawText: 'Ghi nhanh từ nút 1 chạm'
+  };
+
+  try {
+    const prevHash = ledger.length > 0 ? ledger[ledger.length - 1].hash : GENESIS_HASH;
+    const entry = await createSignedEntry(fields, prevHash, ledger.length);
+    ledger.push(entry);
+    saveStorage();
+    await refreshVerificationAndUI();
+
+    const toast = document.getElementById('toastUndo');
+    document.getElementById('toastMsg').textContent = '✅ Đã lưu: ' + material;
+    toast.hidden = false;
+    setTimeout(() => { toast.hidden = true; }, 5000);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function undoLastFarmerLog() {
+  if (!farmerUndoBackup) return;
+  ledger = JSON.parse(farmerUndoBackup);
+  saveStorage();
+  await refreshVerificationAndUI();
+  document.getElementById('toastUndo').hidden = true;
+  farmerUndoBackup = null;
+}
+
+function renderFarmerDashboard() {
+  const fmActivityCount = document.getElementById('fmActivityCount');
+  const safeBox = document.getElementById('fmSafeDays');
+  const list = document.getElementById('farmerLogList');
+  if (!fmActivityCount || !safeBox || !list) return;
+
+  fmActivityCount.textContent = ledger.length;
+
+  const chemSprays = ledger.filter(x => x.action === 'pesticide_chemical').sort((a,b) => a.date.localeCompare(b.date));
+  if (chemSprays.length === 0) {
+    safeBox.textContent = 'An toàn';
+    safeBox.className = 'fm-val fm-safe';
+  } else {
+    const lastSpray = new Date(chemSprays[chemSprays.length - 1].date + 'T00:00:00');
+    const diff = Math.floor((new Date() - lastSpray) / 86400000);
+    if (diff < 14) {
+      safeBox.textContent = Math.max(0, diff) + ' ngày';
+      safeBox.className = 'fm-val fm-warn';
+    } else {
+      safeBox.textContent = 'An toàn';
+      safeBox.className = 'fm-val fm-safe';
+    }
+  }
+
+  list.innerHTML = '';
+  if (ledger.length === 0) {
+    list.innerHTML = '<p class="note-muted" style="margin-top:0;">Chú chưa ghi nhận hoạt động nào. Hãy bấm nút 1-chạm phía trên.</p>';
+    return;
+  }
+  for (let i = ledger.length - 1; i >= Math.max(0, ledger.length - 4); i--) {
+    const item = ledger[i];
+    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
+    const div = document.createElement('div');
+    div.className = 'log-item';
+    div.innerHTML = `<div class="log-head"><span>${def.label}</span> <span class="log-date">${formatDateVN(item.date)}</span></div>
+                     <div class="log-detail">${item.material}</div>`;
+    list.appendChild(div);
+  }
+}
+
+// Hook into existing renderAll
+const originalRenderAll = renderAll;
+renderAll = function() {
+  originalRenderAll();
+  if (document.body.getAttribute('data-role') === 'farmer') {
+    renderFarmerDashboard();
+  }
+};
