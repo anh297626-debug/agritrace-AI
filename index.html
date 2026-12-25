@@ -3,13 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgriTrace AI - Camera nhận diện đa cây, Carbon &amp; Sổ cái SHA-256</title>
+  <title>AgriTrace AI — Nhật ký canh tác, Camera đa cây, Sổ cái SHA-256 &amp; Hộ chiếu xanh</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <style>
-    [hidden] {
-      display: none !important;
-    }
+    [hidden] { display: none !important; }
   </style>
   <script>
     window.__agritraceLoaded = false;
@@ -34,113 +32,196 @@
   </script>
 </head>
 <body>
-  <header class="app-header">
-    <div class="header-inner">
-      <h1>AgriTrace AI</h1>
-      <p>Nhật ký AI, Camera nhận diện đa cây, Sổ cái SHA-256 &amp; Hộ chiếu xanh (An Giang)</p>
+  <!-- TOPBAR & NAVIGATION -->
+  <header class="app-topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">AgriTrace <span>AI</span></h1>
+          <p class="brand-sub">An Giang • Nhật ký AI, Camera đa cây, SHA-256 &amp; Hộ chiếu xanh</p>
+        </div>
+      </div>
+
+      <div id="topChainStatus" class="header-status-pill" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="topChainLabel">Đang kiểm tra</span>
+      </div>
+    </div>
+
+    <div class="tab-nav-wrap">
+      <nav class="tab-nav" aria-label="Điều hướng chính">
+        <button type="button" class="nav-btn active" data-tab="voice" onclick="openTab('voice')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+          <span><span class="nav-num">1. </span>Nhật ký AI</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-tab="camera" onclick="openTab('camera')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+          <span><span class="nav-num">2. </span>Quét cây</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-tab="hash" onclick="openTab('hash')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span><span class="nav-num">3. </span>Sổ cái &amp; QR</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-tab="passport" onclick="openTab('passport')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="2"/>
+            <circle cx="12" cy="10" r="3"/>
+            <path d="M8 17h8"/>
+          </svg>
+          <span><span class="nav-num">4. </span>Hộ chiếu</span>
+        </button>
+      </nav>
     </div>
   </header>
-
-  <nav class="tab-nav" aria-label="Điều hướng chính">
-    <button type="button" class="nav-btn active" data-tab="voice" onclick="openTab('voice')">
-      1. Nhật ký AI
-    </button>
-    <button type="button" class="nav-btn" data-tab="camera" onclick="openTab('camera')">
-      2. Quét cây AI
-    </button>
-    <button type="button" class="nav-btn" data-tab="hash" onclick="openTab('hash')">
-      3. Sổ cái &amp; QR
-    </button>
-    <button type="button" class="nav-btn" data-tab="passport" onclick="openTab('passport')">
-      4. Hộ chiếu xanh
-    </button>
-  </nav>
 
   <main class="container">
     <div id="runtimeErrorBanner" class="alert-banner alert-error" hidden></div>
 
-    <!-- TAB 1: NHẬT KÝ GIỌNG NÓI & BÓC TÁCH AI -->
+    <!-- ================================================================
+         TAB 1: NHẬT KÝ GIỌNG NÓI & BÓC TÁCH AI
+         ================================================================ -->
     <section id="voice" class="tab active">
-      <h2>Nhật ký canh tác &amp; Bóc tách AI đa cây trồng</h2>
-      <p class="subtitle">
-        Nói tiếng Việt hoặc bấm câu mẫu. Hệ thống tự tách loại cây (lúa, cây ăn trái, rau màu), hành động,
-        vật tư, quy đổi <strong>công tầm nhỏ / tầm lớn</strong> và ước tính dấu chân Carbon (minh họa).
-      </p>
+      <div class="section-header">
+        <h2>Nhật ký canh tác &amp; Bóc tách AI</h2>
+        <p class="subtitle">
+          Nói tiếng Việt, nhập tay hoặc chọn câu mẫu. Hệ thống tự tách loại cây, hoạt động, vật tư, quy đổi
+          <strong>công tầm nhỏ / tầm lớn</strong> và ước tính dấu chân Carbon (minh họa).
+        </p>
+      </div>
 
-      <div class="lot-config card-soft">
-        <div class="lot-title">Thông tin lô canh tác (dữ liệu mẫu mô phỏng)</div>
-        <div class="form-grid">
-          <label>
-            Mã lô
-            <input type="text" id="lotCode" value="AG-ST25-2026" onchange="updateLotInfo()">
-          </label>
-          <label>
-            Loại cây / Giống trồng
-            <select id="lotCropSelect" onchange="onLotCropSelectChange()"></select>
-          </label>
-          <label id="lotCustomCropWrap" hidden>
-            Nhập tên cây tùy chỉnh
-            <input type="text" id="lotCustomCrop" placeholder="VD: Sen Đồng Tháp" onchange="updateLotInfo()">
-          </label>
-          <label>
-            Diện tích mặc định
-            <input type="number" id="lotArea" min="0.1" step="0.1" value="2" onchange="updateLotInfo()">
-          </label>
-          <label>
-            Đơn vị công
-            <select id="lotAreaType" onchange="updateLotInfo()">
-              <option value="large" selected>Công tầm lớn (1.296 m²)</option>
-              <option value="small">Công tầm nhỏ (1.000 m²)</option>
-            </select>
-          </label>
+      <!-- Thanh tóm tắt lô canh tác thu gọn -->
+      <details class="drawer-card" id="lotDrawer">
+        <summary class="drawer-summary">
+          <div class="drawer-summary-left">
+            <span class="drawer-kicker">Lô đang chọn</span>
+            <span class="lot-pill-summary">
+              <span id="lotSummaryCode" class="lot-code-tag">AG-ST25-2026</span>
+              <span id="lotSummaryCrop">Lúa ST25</span>
+              <span id="lotSummaryArea" style="color: var(--text-muted); font-weight: 500;">• 2 công tầm lớn (2.592 m²)</span>
+            </span>
+          </div>
+          <span class="drawer-toggle-pill">
+            <span>Sửa lô</span>
+            <svg class="icon-sm chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </span>
+        </summary>
+        <div class="drawer-body">
+          <div class="form-grid">
+            <label>
+              Mã lô
+              <input type="text" id="lotCode" value="AG-ST25-2026" onchange="updateLotInfo(); syncLotSummary();">
+            </label>
+            <label>
+              Loại cây / Giống trồng
+              <select id="lotCropSelect" onchange="onLotCropSelectChange(); syncLotSummary();"></select>
+            </label>
+            <label id="lotCustomCropWrap" hidden>
+              Nhập tên cây tùy chỉnh
+              <input type="text" id="lotCustomCrop" placeholder="VD: Sen Đồng Tháp" onchange="updateLotInfo(); syncLotSummary();">
+            </label>
+            <label>
+              Diện tích mặc định
+              <input type="number" id="lotArea" min="0.1" step="0.1" value="2" onchange="updateLotInfo(); syncLotSummary();">
+            </label>
+            <label>
+              Đơn vị công
+              <select id="lotAreaType" onchange="updateLotInfo(); syncLotSummary();">
+                <option value="large" selected>Công tầm lớn (1.296 m²)</option>
+                <option value="small">Công tầm nhỏ (1.000 m²)</option>
+              </select>
+            </label>
+          </div>
         </div>
-      </div>
+      </details>
 
-      <div class="sample-chips">
-        <span class="chip-label">Thử nhanh nhiều cây:</span>
-        <button type="button" class="chip" onclick="fillSample('Hôm nay bón 25 kg phân hữu cơ cho 2 công tầm lớn lúa ST25')">
-          Lúa ST25 (hữu cơ)
-        </button>
-        <button type="button" class="chip" onclick="fillSample('Phun 1,5 lít chế phẩm sinh học cho 2 công tầm lớn xoài cát Hòa Lộc')">
-          Xoài (sinh học)
-        </button>
-        <button type="button" class="chip" onclick="fillSample('Tưới nhỏ giọt tiết kiệm nước cho 1 công tầm nhỏ ớt')">
-          Ớt (tưới nhỏ giọt)
-        </button>
-        <button type="button" class="chip" onclick="fillSample('Bón 15 kg phân hữu cơ vi sinh cho 1 công tầm lớn sầu riêng Ri6')">
-          Sầu riêng Ri6
-        </button>
-        <button type="button" class="chip" onclick="fillSample('Xịt 0,5 lít thuốc đạo ôn cho 2 công tầm lớn lúa OM18')">
-          Lúa OM18 (test cảnh báo)
-        </button>
-      </div>
+      <!-- Khung nhập chính -->
+      <div class="card-surface">
+        <div class="composer-label-row">
+          <label for="voiceText" class="composer-label">Ghi nhận hoạt động hôm nay</label>
+          <span class="composer-hint">Hỗ trợ lúa, cây ăn trái, rau màu An Giang</span>
+        </div>
 
-      <div class="voice-controls">
-        <button type="button" id="btnRecord" class="btn btn-danger" onclick="startVoice()">
-          🎤 Bấm để nói
-        </button>
-        <button type="button" class="btn btn-primary" onclick="parseFromInput()">
-          ✨ Bóc tách AI
-        </button>
-        <button type="button" class="btn btn-secondary" onclick="openTab('camera')">
-          📷 Mở camera quét cây
-        </button>
-        <button type="button" class="btn btn-ghost" onclick="toggleManualForm()">
-          Nhập thủ công
-        </button>
-      </div>
-      <div id="voiceStatus" class="status-text"></div>
+        <textarea
+          id="voiceText"
+          rows="3"
+          placeholder="Ví dụ: Hôm nay bón 25 kg phân hữu cơ cho 2 công tầm lớn lúa ST25..."
+        ></textarea>
 
-      <textarea
-        id="voiceText"
-        rows="3"
-        placeholder="Ví dụ: Bón 20 kg phân hữu cơ cho 2 công tầm lớn xoài cát Hòa Lộc..."
-      ></textarea>
+        <div class="sample-chips-row">
+          <span class="chip-label">Thử nhanh:</span>
+          <button type="button" class="chip" onclick="fillSample('Hôm nay bón 25 kg phân hữu cơ cho 2 công tầm lớn lúa ST25')">
+            Lúa ST25 (hữu cơ)
+          </button>
+          <button type="button" class="chip" onclick="fillSample('Phun 1,5 lít chế phẩm sinh học cho 2 công tầm lớn xoài cát Hòa Lộc')">
+            Xoài (sinh học)
+          </button>
+          <button type="button" class="chip" onclick="fillSample('Tưới nhỏ giọt tiết kiệm nước cho 1 công tầm nhỏ ớt')">
+            Ớt (tưới nhỏ giọt)
+          </button>
+          <button type="button" class="chip" onclick="fillSample('Bón 15 kg phân hữu cơ vi sinh cho 1 công tầm lớn sầu riêng Ri6')">
+            Sầu riêng Ri6
+          </button>
+          <button type="button" class="chip chip-warn" onclick="fillSample('Xịt 0,5 lít thuốc đạo ôn cho 2 công tầm lớn lúa OM18')">
+            Lúa OM18 (test cảnh báo)
+          </button>
+        </div>
+
+        <div class="composer-toolbar">
+          <div class="toolbar-group">
+            <button type="button" class="btn btn-primary" onclick="parseFromInput()">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+              </svg>
+              <span>Bóc tách AI</span>
+            </button>
+            <button type="button" id="btnRecord" class="btn btn-voice" onclick="startVoice()">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+              <span>Bấm để nói</span>
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="openTab('camera')">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+              <span>Mở camera</span>
+            </button>
+          </div>
+          <button type="button" class="btn btn-link" onclick="toggleManualForm()">
+            Nhập thủ công
+          </button>
+        </div>
+        <div id="voiceStatus" class="status-text"></div>
+      </div>
 
       <!-- Khung xem lại & chỉnh sửa dữ liệu sau khi bóc tách -->
       <div id="parsedBox" class="parsed-card" hidden>
         <div class="parsed-head">
-          <h3>Dữ liệu đã bóc tách (kiểm tra trước khi ghi sổ cái)</h3>
+          <h3>Dữ liệu đã bóc tách — kiểm tra trước khi ghi sổ</h3>
           <span id="parsedMeta" class="badge badge-info"></span>
         </div>
 
@@ -201,177 +282,218 @@
         </div>
 
         <div class="preview-metrics">
-          <div><strong>Diện tích quy đổi:</strong> <span id="fAreaM2">0 m²</span></div>
-          <div><strong>Ước tính Carbon (minh họa):</strong> <span id="fCo2Actual">0 kg CO₂e</span></div>
-          <div><strong>So với truyền thống:</strong> <span id="fCo2Trad">0 kg CO₂e</span></div>
+          <div>Diện tích quy đổi: <strong id="fAreaM2">0 m²</strong></div>
+          <div>Carbon (minh họa): <strong id="fCo2Actual">0 kg CO₂e</strong></div>
+          <div>Truyền thống: <strong id="fCo2Trad">0 kg CO₂e</strong></div>
         </div>
 
         <button type="button" id="btnSaveLedger" class="btn btn-success btn-full" onclick="saveEntry()">
-          🔒 Xác nhận &amp; Ghi vào sổ cái SHA-256
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>Xác nhận &amp; Ghi vào sổ cái SHA-256</span>
         </button>
       </div>
 
+      <!-- Nhật ký gần nhất -->
       <div class="section-divider">
         <div class="list-header">
           <h3>Nhật ký gần nhất</h3>
           <div class="mini-actions">
-            <button type="button" class="btn btn-sm btn-ghost" onclick="resetSampleData()">Nạp lại mẫu ST25</button>
-            <button type="button" class="btn btn-sm btn-ghost" onclick="clearAllData()">Xóa hết</button>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="resetSampleData()">Nạp mẫu ST25</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="clearAllData()">Xóa hết</button>
           </div>
         </div>
         <div id="logList"></div>
       </div>
     </section>
 
-    <!-- TAB 2: QUÉT CAMERA TRỰC TIẾP & NHẬN DIỆN ĐA CÂY -->
+    <!-- ================================================================
+         TAB 2: QUÉT CAMERA TRỰC TIẾP & NHẬN DIỆN ĐA CÂY (2-COLUMN)
+         ================================================================ -->
     <section id="camera" class="tab">
-      <h2>Quét trực tiếp bằng camera &amp; Phân biệt nhiều cây</h2>
-      <p class="subtitle">
-        Mở camera <strong>quay trực tiếp trên web</strong> để phân tích tình trạng lá và nhận diện nhiều loại cây
-        bằng thuật toán đặc trưng màu sắc/kết cấu (<strong>KNN chạy thẳng trên trình duyệt</strong>, không cần API key).
-      </p>
-
-      <div class="cam-stage">
-        <video id="camVideo" autoplay playsinline muted></video>
-        <img id="camPreviewImg" alt="Ảnh tĩnh đang phân tích" hidden>
-        <div id="camOverlay" class="cam-overlay" hidden>
-          <div class="cam-reticle">
-            <span class="reticle-label">Đưa lá / quả / cây vào khung</span>
-          </div>
-        </div>
-        <div id="camPlaceholder" class="cam-placeholder">
-          <div class="cam-ph-icon">📷</div>
-          <div>Bấm <strong>Bật camera trực tiếp</strong> bên dưới để quay &amp; quét ngay trên trang web.</div>
-          <div class="note-small">Hoạt động trên GitHub Pages (HTTPS). Khi trình duyệt hỏi quyền camera, chọn <strong>Cho phép</strong>.</div>
-        </div>
-      </div>
-
-      <div class="voice-controls">
-        <button type="button" id="btnStartCam" class="btn btn-success" onclick="startCamera()">
-          🎥 Bật camera trực tiếp
-        </button>
-        <button type="button" id="btnSwitchCam" class="btn btn-primary" onclick="switchCamera()" hidden>
-          🔄 Đổi cam trước/sau
-        </button>
-        <button type="button" id="btnAutoScan" class="btn btn-secondary" onclick="toggleAutoScan()" hidden>
-          ▶ Quét liên tục: BẬT
-        </button>
-        <button type="button" id="btnCapture" class="btn btn-ghost" onclick="analyzeOnce()" hidden>
-          🔍 Quét khung này
-        </button>
-        <button type="button" id="btnStopCam" class="btn btn-danger" onclick="stopCamera()" hidden>
-          ⏹ Tắt camera
-        </button>
-        <label class="btn btn-ghost file-btn">
-          📁 Hoặc chọn ảnh
-          <input type="file" id="camFileInput" accept="image/*" onchange="handleImageUpload(event)" hidden>
-        </label>
-      </div>
-
-      <div id="camStatus" class="status-text">Camera đang tắt.</div>
-
-      <!-- KẾT QUẢ PHÂN TÍCH TRỰC TIẾP -->
-      <div class="cam-results card-soft">
-        <div class="parsed-head">
-          <h3>Kết quả phân tích trực tiếp</h3>
-          <span id="camLightBadge" class="badge badge-info">Chờ khung hình</span>
-        </div>
-
-        <div id="camTopPred" class="pred-hero">
-          Hãy bật camera (hoặc chọn ảnh) rồi hướng vào cây trồng.
-        </div>
-
-        <div id="camPredBars" class="pred-bars"></div>
-
-        <div class="metrics-row">
-          <div class="metric-chip">
-            <span>Xanh lá (ExG)</span>
-            <strong id="mGreen">0%</strong>
-          </div>
-          <div class="metric-chip">
-            <span>Vàng úa</span>
-            <strong id="mYellow">0%</strong>
-          </div>
-          <div class="metric-chip">
-            <span>Đốm nâu / Cháy</span>
-            <strong id="mBrown">0%</strong>
-          </div>
-          <div class="metric-chip">
-            <span>Đỏ / Cam (Quả/Hoa)</span>
-            <strong id="mRed">0%</strong>
-          </div>
-        </div>
-
-        <div id="camHealthNote" class="health-note">
-          Chỉ số quang học dùng để theo dõi nhanh sơ bộ; không thay thế chẩn đoán của cán bộ bảo vệ thực vật.
-        </div>
-
-        <div class="mini-actions" style="margin-top: 10px;">
-          <button type="button" id="btnUseDetected" class="btn btn-success btn-sm" onclick="applyDetectedCropToLog()" disabled>
-            📝 Đưa cây này sang Nhật ký AI
-          </button>
-        </div>
-      </div>
-
-      <!-- DẠY NHANH NHIỀU CÂY NGAY TRÊN WEBCAM -->
-      <div class="card-soft">
-        <h3>Dạy AI phân biệt nhiều cây ngay trên camera</h3>
-        <p class="subtitle" style="margin-bottom: 10px;">
-          Chọn loại cây (hoặc tự gõ tên cây / bệnh lá mới), đưa cây vào giữa khung rồi bấm
-          <strong>Quay nhanh 5 mẫu</strong>. Lặp lại cho 2–5 loại cây khác nhau (ví dụ: Lúa ST25, Xoài, Ớt, Lá úa) để AI bắt đầu phân biệt trực tiếp!
+      <div class="section-header">
+        <h2>Quét trực tiếp &amp; Phân biệt nhiều cây</h2>
+        <p class="subtitle">
+          Mở camera quay trực tiếp để phân tích màu lá và nhận diện nhiều loại cây bằng thuật toán đặc trưng
+          màu sắc/kết cấu (<strong>KNN chạy thẳng trên trình duyệt</strong>, không cần API key).
         </p>
+      </div>
 
-        <div class="form-grid">
-          <label>
-            Chọn cây trồng có sẵn (An Giang &amp; ĐBSCL)
-            <select id="trainCropSelect" onchange="onTrainSelectChange()"></select>
-          </label>
-          <label>
-            Hoặc gõ nhãn tùy chỉnh (VD: Lá bệnh đạo ôn)
-            <input type="text" id="trainCustomLabel" placeholder="Để trống nếu dùng cây ở ô bên trái">
-          </label>
+      <div class="cam-workspace">
+        <!-- Cột trái: Viewfinder -->
+        <div class="card-surface cam-panel">
+          <div class="cam-stage">
+            <video id="camVideo" autoplay playsinline muted></video>
+            <img id="camPreviewImg" alt="Ảnh tĩnh đang phân tích" hidden>
+            <div id="camOverlay" class="cam-overlay" hidden>
+              <div class="cam-reticle">
+                <span class="reticle-label">Đưa lá / quả / cây vào khung</span>
+              </div>
+            </div>
+            <div id="camPlaceholder" class="cam-placeholder">
+              <div class="cam-ph-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                  <circle cx="12" cy="13" r="3"/>
+                </svg>
+              </div>
+              <div>Bấm <strong>Bật camera trực tiếp</strong> để quét ngay trên trình duyệt.</div>
+              <div class="note-small">Hoạt động trên HTTPS (GitHub Pages). Chọn <strong>Cho phép</strong> khi trình duyệt hỏi quyền.</div>
+            </div>
+          </div>
+
+          <div class="voice-controls">
+            <button type="button" id="btnStartCam" class="btn btn-primary" onclick="startCamera()">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="23 7 16 12 23 17 23 7"/>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+              </svg>
+              <span>Bật camera trực tiếp</span>
+            </button>
+            <button type="button" id="btnSwitchCam" class="btn btn-ghost" onclick="switchCamera()" hidden>
+              Đổi cam
+            </button>
+            <button type="button" id="btnAutoScan" class="btn btn-ghost" onclick="toggleAutoScan()" hidden>
+              Quét liên tục: BẬT
+            </button>
+            <button type="button" id="btnCapture" class="btn btn-ghost" onclick="analyzeOnce()" hidden>
+              Quét khung này
+            </button>
+            <button type="button" id="btnStopCam" class="btn btn-danger" onclick="stopCamera()" hidden>
+              Tắt camera
+            </button>
+            <label class="btn btn-ghost file-btn">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span>Chọn ảnh</span>
+              <input type="file" id="camFileInput" accept="image/*" onchange="handleImageUpload(event)" hidden>
+            </label>
+          </div>
+          <div id="camStatus" class="status-text">Camera đang tắt.</div>
         </div>
 
-        <div class="voice-controls" style="margin-top: 10px;">
-          <button type="button" id="btnBurstTrain" class="btn btn-primary" onclick="captureBurstSamples()" disabled>
-            ⚡ Quay nhanh 5 mẫu
-          </button>
-          <button type="button" id="btnSingleTrain" class="btn btn-ghost" onclick="captureSingleSample()" disabled>
-            ➕ Lưu 1 mẫu
-          </button>
-          <button type="button" class="btn btn-ghost" onclick="exportSamplesJSON()">
-            ⬇️ Xuất mẫu AI
-          </button>
-          <label class="btn btn-ghost file-btn">
-            ⬆️ Nhập mẫu AI
-            <input type="file" id="importSamplesFile" accept=".json,application/json" onchange="importSamplesJSON(event)" hidden>
-          </label>
-          <button type="button" class="btn btn-danger btn-sm" onclick="clearPlantSamples()">
-            Xóa hết mẫu
-          </button>
-        </div>
+        <!-- Cột phải: Kết quả phân tích -->
+        <div class="card-surface cam-results">
+          <div class="parsed-head">
+            <h3>Kết quả phân tích</h3>
+            <span id="camLightBadge" class="badge badge-info">Chờ khung hình</span>
+          </div>
 
-        <div id="trainClassList" class="class-list"></div>
+          <div id="camTopPred" class="pred-hero">
+            Hãy bật camera (hoặc chọn ảnh) rồi hướng vào cây trồng.
+          </div>
 
-        <div class="honest-note">
-          <strong>Ghi chú khoa học cho báo cáo thi:</strong> Thuật toán KNN trên màu sắc &amp; kết cấu giúp
-          <strong>quay và dạy thử nhiều loại cây ngay trên điện thoại</strong> không cần máy chủ, nhưng nhạy với ánh sáng
-          và phông nền (nên để nền trơn/đều sáng). Để phân biệt chính xác hàng chục giống cây ngoài đồng thực tế
-          (như ST25 với OM18), hướng nâng cấp là huấn luyện mô hình học sâu (CNN / Google Teachable Machine)
-          bằng bộ ảnh thực địa và gắn liên kết mô hình vào web.
+          <div id="camPredBars" class="pred-bars"></div>
+
+          <div class="metrics-row">
+            <div class="metric-chip mc-green">
+              <span>Xanh lá (ExG)</span>
+              <strong id="mGreen">0%</strong>
+            </div>
+            <div class="metric-chip mc-yellow">
+              <span>Vàng úa</span>
+              <strong id="mYellow">0%</strong>
+            </div>
+            <div class="metric-chip mc-brown">
+              <span>Đốm nâu / Cháy</span>
+              <strong id="mBrown">0%</strong>
+            </div>
+            <div class="metric-chip mc-red">
+              <span>Đỏ / Cam</span>
+              <strong id="mRed">0%</strong>
+            </div>
+          </div>
+
+          <div id="camHealthNote" class="health-note">
+            Chỉ số quang học dùng để theo dõi nhanh sơ bộ; không thay thế chẩn đoán của cán bộ bảo vệ thực vật.
+          </div>
+
+          <button type="button" id="btnUseDetected" class="btn btn-primary btn-full" onclick="applyDetectedCropToLog()" disabled>
+            Đưa cây này sang Nhật ký AI
+          </button>
         </div>
       </div>
+
+      <!-- Khung dạy AI thu gọn cho gọn lúc trình bày -->
+      <details class="drawer-card">
+        <summary class="drawer-summary">
+          <div class="drawer-summary-left">
+            <span class="drawer-kicker">Huấn luyện nhanh</span>
+            <span class="lot-pill-summary">Dạy AI phân biệt nhiều cây ngay trên camera (KNN)</span>
+          </div>
+          <span class="drawer-toggle-pill">
+            <span>Mở bộ dạy mẫu</span>
+            <svg class="icon-sm chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </span>
+        </summary>
+        <div class="drawer-body">
+          <p class="subtitle" style="margin: 0 0 12px; font-size: 0.85rem;">
+            Chọn loại cây (hoặc tự gõ tên cây / bệnh lá mới), đưa mẫu vào giữa khung rồi bấm
+            <strong>Quay nhanh 5 mẫu</strong>. Lặp lại cho 2–5 loại cây khác nhau để AI phân biệt trực tiếp.
+          </p>
+
+          <div class="form-grid">
+            <label>
+              Chọn cây trồng có sẵn (An Giang &amp; ĐBSCL)
+              <select id="trainCropSelect" onchange="onTrainSelectChange()"></select>
+            </label>
+            <label>
+              Hoặc gõ nhãn tùy chỉnh (VD: Lá bệnh đạo ôn)
+              <input type="text" id="trainCustomLabel" placeholder="Để trống nếu dùng cây ở ô bên trái">
+            </label>
+          </div>
+
+          <div class="voice-controls" style="margin-top: 12px;">
+            <button type="button" id="btnBurstTrain" class="btn btn-primary btn-sm" onclick="captureBurstSamples()" disabled>
+              Quay nhanh 5 mẫu
+            </button>
+            <button type="button" id="btnSingleTrain" class="btn btn-ghost btn-sm" onclick="captureSingleSample()" disabled>
+              Lưu 1 mẫu
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="exportSamplesJSON()">
+              Xuất mẫu AI
+            </button>
+            <label class="btn btn-ghost btn-sm file-btn">
+              Nhập mẫu AI
+              <input type="file" id="importSamplesFile" accept=".json,application/json" onchange="importSamplesJSON(event)" hidden>
+            </label>
+            <button type="button" class="btn btn-danger btn-sm" onclick="clearPlantSamples()">
+              Xóa hết mẫu
+            </button>
+          </div>
+
+          <div id="trainClassList" class="class-list"></div>
+
+          <div class="honest-note">
+            <strong>Ghi chú khoa học cho báo cáo thi:</strong> Thuật toán KNN trên màu sắc &amp; kết cấu giúp
+            dạy thử nhiều loại cây ngay trên điện thoại không cần máy chủ, nhưng nhạy với ánh sáng và phông nền
+            (nên để nền trơn/đều sáng). Hướng nâng cấp ngoài đồng thực tế là huấn luyện mô hình CNN / Teachable Machine
+            bằng bộ ảnh thực địa và gắn liên kết vào web.
+          </div>
+        </div>
+      </details>
 
       <canvas id="camWorkCanvas" width="96" height="96" hidden></canvas>
     </section>
 
-    <!-- TAB 3: SỔ CÁI HASH-CHAIN & MÃ QR -->
+    <!-- ================================================================
+         TAB 3: SỔ CÁI HASH-CHAIN & MÃ QR (KPI + 2-COLUMN STICKY QR)
+         ================================================================ -->
     <section id="hash" class="tab">
-      <h2>Sổ cái Hash-chain SHA-256 &amp; Mã QR</h2>
-      <p class="subtitle">
-        Mỗi bản ghi được băm bằng mật mã <strong>SHA-256</strong> và móc nối với mã băm của khối trước đó.
-        Bấm thử <strong>Giả lập sửa lén</strong> để xem hệ thống phát hiện đứt chuỗi ngay lập tức.
-      </p>
+      <div class="section-header">
+        <h2>Sổ cái Hash-chain SHA-256 &amp; Mã QR</h2>
+        <p class="subtitle">
+          Mỗi bản ghi được băm bằng mật mã <strong>SHA-256</strong> và móc nối với mã băm của khối trước đó.
+          Mọi thay đổi trái phép đều làm đứt chuỗi và bị phát hiện ngay lập tức.
+        </p>
+      </div>
 
       <div id="chainBanner" class="alert-banner alert-info">Đang kiểm tra chuỗi băm...</div>
 
@@ -384,128 +506,170 @@
           <div class="stat-label">Phát thải ước tính</div>
           <div id="statTotalCo2" class="stat-value">0 kg</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box stat-box-highlight">
           <div class="stat-label">Giảm so với truyền thống</div>
           <div id="statSavedPct" class="stat-value">0%</div>
         </div>
       </div>
 
-      <div class="action-bar">
-        <button type="button" class="btn btn-danger" onclick="simulateTamper()">
-          🕵️ Giả lập sửa lén 1 bản ghi
-        </button>
-        <button type="button" id="btnUndoTamper" class="btn btn-primary" onclick="undoTamper()" hidden>
-          ↩️ Hoàn tác sửa lén
-        </button>
-        <button type="button" class="btn btn-ghost" onclick="exportJSON()">
-          ⬇️ Xuất JSON
-        </button>
-        <label class="btn btn-ghost file-btn">
-          ⬆️ Nhập JSON
-          <input type="file" id="importFile" accept=".json,application/json" onchange="importJSON(event)" hidden>
-        </label>
-      </div>
-
-      <div class="qr-panel card-soft">
-        <div class="qr-img-wrap">
-          <img
-            id="qrImage"
-            src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&amp;margin=8&amp;data=https%3A%2F%2Fanh297626-debug.github.io%2Fagritrace-AI%2F%3Ftab%3Dpassport"
-            alt="Mã QR mở Hộ chiếu xanh"
-            width="210"
-            height="210"
-            onerror="this.hidden=true; var f=document.getElementById('qrFallback'); if(f) f.hidden=false;"
-          >
-          <div id="qrFallback" class="qr-fallback" hidden>
-            Không tải được ảnh QR (có thể do đang mất mạng). Bạn vẫn mở được trực tiếp bằng đường link bên cạnh.
+      <div class="ledger-workspace">
+        <!-- Cột trái: Chuỗi khối -->
+        <div>
+          <div class="ledger-header-row">
+            <h3>Chuỗi khối xác thực</h3>
+            <div class="mini-actions">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="exportJSON()">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Xuất JSON</span>
+              </button>
+              <label class="btn btn-ghost btn-sm file-btn">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <span>Nhập JSON</span>
+                <input type="file" id="importFile" accept=".json,application/json" onchange="importJSON(event)" hidden>
+              </label>
+            </div>
           </div>
+          <div id="ledgerList"></div>
         </div>
-        <div class="qr-info">
-          <h3>Mã QR Hộ chiếu xanh</h3>
-          <p>
-            Quét bằng camera điện thoại để mở thẳng <strong>Tab Hộ chiếu xanh</strong>. Mã QR chỉ chứa đường link và
-            tham số xác thực rút gọn để dễ quét nhanh.
-          </p>
-          <div id="qrUrlText" class="url-preview">https://anh297626-debug.github.io/agritrace-AI/?tab=passport</div>
-          <div class="mini-actions">
-            <a id="qrLink" class="btn btn-success btn-sm" href="?tab=passport">Mở Hộ chiếu</a>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="copyQrLink()">Sao chép link</button>
-          </div>
-        </div>
-      </div>
 
-      <h3>Chuỗi khối xác thực (từ khối #1 → mới nhất)</h3>
-      <div id="ledgerList"></div>
+        <!-- Cột phải: Sticky QR + Thử nghiệm bảo mật tách riêng -->
+        <aside class="ledger-side">
+          <div class="qr-card">
+            <h3>Mã QR Hộ chiếu xanh</h3>
+            <p class="qr-card-desc">
+              Quét bằng camera điện thoại để mở thẳng trang chứng nhận kèm tham số xác thực rút gọn của lô.
+            </p>
+
+            <div class="qr-img-wrap">
+              <img
+                id="qrImage"
+                src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&amp;margin=8&amp;data=https%3A%2F%2Fanh297626-debug.github.io%2Fagritrace-AI%2F%3Ftab%3Dpassport"
+                alt="Mã QR mở Hộ chiếu xanh"
+                width="200"
+                height="200"
+                onerror="this.hidden=true; var f=document.getElementById('qrFallback'); if(f) f.hidden=false;"
+              >
+              <div id="qrFallback" class="qr-fallback" hidden>
+                Không tải được ảnh QR (có thể do đang mất mạng). Bạn vẫn mở được trực tiếp bằng nút bên dưới.
+              </div>
+            </div>
+
+            <div id="qrUrlText" class="url-preview">https://anh297626-debug.github.io/agritrace-AI/?tab=passport</div>
+
+            <div class="qr-actions">
+              <a id="qrLink" class="btn btn-primary btn-sm" href="?tab=passport">Mở Hộ chiếu</a>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="copyQrLink()">Sao chép link</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-full-span" onclick="openQrPrintImage()">
+                Mở ảnh QR để lưu / in tem
+              </button>
+            </div>
+          </div>
+
+          <div class="security-sandbox">
+            <h4 class="security-sandbox-title">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span>Thử nghiệm kiểm chứng bảo mật</span>
+            </h4>
+            <p>
+              Dùng khi thuyết trình: sửa lén 1 bản ghi trong sổ cái để xem chuỗi SHA-256 tự báo động đứt gãy.
+            </p>
+            <div class="security-sandbox-actions">
+              <button type="button" class="btn btn-danger btn-sm" onclick="simulateTamper()">
+                Giả lập sửa lén 1 bản ghi
+              </button>
+              <button type="button" id="btnUndoTamper" class="btn btn-primary btn-sm" onclick="undoTamper()" hidden>
+                Hoàn tác sửa lén
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
     </section>
 
-    <!-- TAB 4: HỘ CHIẾU XANH NÔNG SẢN -->
+    <!-- ================================================================
+         TAB 4: HỘ CHIẾU XANH NÔNG SẢN (DIGITAL CERTIFICATE)
+         ================================================================ -->
     <section id="passport" class="tab">
-      <div id="qrScanBanner" class="alert-banner alert-info" hidden></div>
+      <div class="passport-shell">
+        <div id="qrScanBanner" class="alert-banner alert-info" hidden></div>
 
-      <div class="passport-hero">
-        <div class="passport-top">
-          <span class="passport-kicker">HỘ CHIẾU XANH NÔNG SẢN (BẢN DEMO)</span>
-          <span id="ppStatusBadge" class="badge badge-ok">Đang kiểm tra</span>
-        </div>
-        <h2 id="ppLotCode">AG-ST25-2026</h2>
-        <p id="ppOriginText" class="passport-origin">Mô hình HTX Nông nghiệp Xanh — Vùng trồng minh họa tại An Giang</p>
+        <div class="passport-hero">
+          <div class="passport-top">
+            <span class="passport-kicker">Hộ chiếu xanh nông sản • Bản demo</span>
+            <span id="ppStatusBadge" class="badge badge-ok">Đang kiểm tra</span>
+          </div>
+          <h2 id="ppLotCode">AG-ST25-2026</h2>
+          <p id="ppOriginText" class="passport-origin">Mô hình HTX Nông nghiệp Xanh — Vùng trồng minh họa tại An Giang</p>
 
-        <div class="passport-grid">
-          <div class="pp-item">
-            <span class="pp-label">Cây trồng / Giống</span>
-            <strong id="ppVariety">Lúa ST25</strong>
+          <div class="passport-grid">
+            <div class="pp-item">
+              <span class="pp-label">Cây trồng / Giống</span>
+              <strong id="ppVariety">Lúa ST25</strong>
+            </div>
+            <div class="pp-item">
+              <span class="pp-label">Diện tích</span>
+              <strong id="ppArea">2.592 m²</strong>
+            </div>
+            <div class="pp-item">
+              <span class="pp-label">Số mốc ghi nhận</span>
+              <strong id="ppRecordCount">0</strong>
+            </div>
+            <div class="pp-item">
+              <span class="pp-label">Mã băm đầu chuỗi</span>
+              <strong id="ppShortHash" class="mono">—</strong>
+            </div>
           </div>
-          <div class="pp-item">
-            <span class="pp-label">Diện tích</span>
-            <strong id="ppArea">2.592 m²</strong>
-          </div>
-          <div class="pp-item">
-            <span class="pp-label">Số mốc ghi nhận</span>
-            <strong id="ppRecordCount">0</strong>
-          </div>
-          <div class="pp-item">
-            <span class="pp-label">Mã băm đầu chuỗi</span>
-            <strong id="ppShortHash" class="mono">—</strong>
-          </div>
-        </div>
 
-        <div id="ppSafetyBadge" class="safety-box">Đang kiểm tra ghi nhận thuốc BVTV...</div>
-      </div>
-
-      <div class="card-soft">
-        <h3>So sánh dấu chân Carbon (ước tính minh họa)</h3>
-        <p class="note-muted">
-          Hệ số quy đổi đang ở chế độ minh họa cho sản phẩm dự thi; số liệu chính thức cần dẫn nguồn nghiên cứu/hướng dẫn chuyên ngành.
-        </p>
-
-        <div class="bar-group">
-          <div class="bar-label-row">
-            <span>Canh tác theo sổ cái này</span>
-            <strong id="ppCarbonActual">0 kg CO₂e</strong>
-          </div>
-          <div class="bar-track">
-            <div id="ppBarActual" class="bar-fill bar-green" style="width: 0%;"></div>
-          </div>
+          <div id="ppSafetyBadge" class="safety-box">Đang kiểm tra ghi nhận thuốc BVTV...</div>
         </div>
 
-        <div class="bar-group">
-          <div class="bar-label-row">
-            <span>Canh tác truyền thống (ước tính tương đương)</span>
-            <strong id="ppCarbonTrad">0 kg CO₂e</strong>
+        <div class="card-surface">
+          <h3>So sánh dấu chân Carbon (ước tính minh họa)</h3>
+          <p class="note-muted" style="margin-bottom: 14px;">
+            Hệ số quy đổi đang ở chế độ minh họa cho sản phẩm dự thi; số liệu chính thức cần dẫn nguồn nghiên cứu chuyên ngành.
+          </p>
+
+          <div class="bar-group">
+            <div class="bar-label-row">
+              <span>Canh tác theo sổ cái này</span>
+              <strong id="ppCarbonActual">0 kg CO₂e</strong>
+            </div>
+            <div class="bar-track">
+              <div id="ppBarActual" class="bar-fill bar-green" style="width: 0%;"></div>
+            </div>
           </div>
-          <div class="bar-track">
-            <div id="ppBarTrad" class="bar-fill bar-gray" style="width: 0%;"></div>
+
+          <div class="bar-group">
+            <div class="bar-label-row">
+              <span>Canh tác truyền thống (ước tính tương đương)</span>
+              <strong id="ppCarbonTrad">0 kg CO₂e</strong>
+            </div>
+            <div class="bar-track">
+              <div id="ppBarTrad" class="bar-fill bar-gray" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="carbon-summary">
+            Mức giảm ước tính: <strong id="ppCarbonSaved">0 kg CO₂e</strong> (<strong id="ppSavedPct">0%</strong>)
           </div>
         </div>
 
-        <div class="carbon-summary">
-          Mức giảm ước tính: <strong id="ppCarbonSaved">0 kg CO₂e</strong> (<strong id="ppSavedPct">0%</strong>)
+        <div class="timeline-section">
+          <h3>Dòng thời gian canh tác</h3>
+          <div id="ppTimeline" class="timeline"></div>
         </div>
-      </div>
-
-      <div class="timeline-section">
-        <h3>Dòng thời gian canh tác</h3>
-        <div id="ppTimeline" class="timeline"></div>
       </div>
     </section>
   </main>
@@ -515,12 +679,79 @@
     mô hình CNN thực địa, chữ ký số và đồng bộ ngoại tuyến.
   </footer>
 
+  <!-- Tiện ích UI thuần (không ảnh hưởng logic trong script.js) -->
+  <script>
+    function syncLotSummary() {
+      var codeEl = document.getElementById('lotCode');
+      var cropSel = document.getElementById('lotCropSelect');
+      var customEl = document.getElementById('lotCustomCrop');
+      var areaEl = document.getElementById('lotArea');
+      var typeEl = document.getElementById('lotAreaType');
+
+      var sumCode = document.getElementById('lotSummaryCode');
+      var sumCrop = document.getElementById('lotSummaryCrop');
+      var sumArea = document.getElementById('lotSummaryArea');
+      if (!sumCode || !sumCrop || !sumArea) return;
+
+      if (codeEl && codeEl.value.trim()) sumCode.textContent = codeEl.value.trim();
+
+      var cropText = '';
+      if (cropSel && cropSel.value === '__custom__') {
+        cropText = (customEl && customEl.value.trim()) ? customEl.value.trim() : 'Cây tùy chỉnh';
+      } else if (cropSel && cropSel.selectedIndex >= 0 && cropSel.options[cropSel.selectedIndex]) {
+        cropText = cropSel.options[cropSel.selectedIndex].text || cropSel.value;
+      }
+      if (cropText) sumCrop.textContent = cropText;
+
+      var cong = Number(areaEl && areaEl.value) || 0;
+      var unitType = (typeEl && typeEl.value) === 'small' ? 'small' : 'large';
+      var m2Per = unitType === 'small' ? 1000 : 1296;
+      var labelType = unitType === 'small' ? 'công tầm nhỏ' : 'công tầm lớn';
+      if (cong > 0) {
+        var totalM2 = Math.round(cong * m2Per).toLocaleString('vi-VN');
+        sumArea.textContent = '• ' + String(cong).replace('.', ',') + ' ' + labelType + ' (' + totalM2 + ' m²)';
+      }
+    }
+
+    function openQrPrintImage() {
+      var img = document.getElementById('qrImage');
+      if (img && img.src) window.open(img.src, '_blank', 'noopener');
+    }
+
+    (function syncHeaderPillFromBanner() {
+      var banner = document.getElementById('chainBanner');
+      var pill = document.getElementById('topChainStatus');
+      var label = document.getElementById('topChainLabel');
+      if (!banner || !pill || !label) return;
+
+      function apply() {
+        var cls = banner.className || '';
+        pill.classList.remove('is-ok', 'is-bad');
+        if (cls.indexOf('alert-ok') !== -1) {
+          pill.classList.add('is-ok');
+          label.textContent = 'Chuỗi hợp lệ';
+        } else if (cls.indexOf('alert-error') !== -1) {
+          pill.classList.add('is-bad');
+          label.textContent = 'Đứt chuỗi băm';
+        } else {
+          label.textContent = 'Chờ dữ liệu';
+        }
+      }
+
+      if (window.MutationObserver) {
+        new MutationObserver(apply).observe(banner, { attributes: true, childList: true, characterData: true, subtree: true });
+      }
+      apply();
+    })();
+  </script>
+
   <script src="script.js" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
   <script>
     if (window.__pendingBootError) {
       window.__showBootError(window.__pendingBootError);
     }
     setTimeout(function () {
+      syncLotSummary();
       var box = document.getElementById('runtimeErrorBanner');
       if (!window.__agritraceLoaded && (!box || box.hidden)) {
         window.__showBootError(
@@ -529,6 +760,7 @@
         );
       }
     }, 1500);
+    setTimeout(syncLotSummary, 350);
   </script>
 </body>
 </html>
