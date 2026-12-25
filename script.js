@@ -1615,7 +1615,13 @@ function renderTab2Ledger(totals) {
   document.getElementById('statTotalCo2').textContent = formatNum(totals.actual) + ' kg';
   document.getElementById('statSavedPct').textContent = totals.savedPct + '%';
 
-  document.getElementById('btnUndoTamper').hidden = !localStorage.getItem(BACKUP_KEY);
+  let hasTamperBackup = false;
+  try {
+    hasTamperBackup = Boolean(localStorage.getItem(BACKUP_KEY));
+  } catch (err) {
+    hasTamperBackup = false;
+  }
+  document.getElementById('btnUndoTamper').hidden = !hasTamperBackup;
 
   currentPassportUrl = buildPassportUrl(totals);
   const qrLink = document.getElementById('qrLink');
@@ -1624,13 +1630,16 @@ function renderTab2Ledger(totals) {
 
   const qrImg = document.getElementById('qrImage');
   const qrFallback = document.getElementById('qrFallback');
-  qrFallback.hidden = true;
-  qrImg.hidden = false;
+  const nextQrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(currentPassportUrl);
   qrImg.onerror = () => {
     qrImg.hidden = true;
     qrFallback.hidden = false;
   };
-  qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(currentPassportUrl);
+  if (qrImg.getAttribute('src') !== nextQrSrc) {
+    qrFallback.hidden = true;
+    qrImg.hidden = false;
+    qrImg.src = nextQrSrc;
+  }
 
   const list = document.getElementById('ledgerList');
   list.innerHTML = '';
@@ -1852,7 +1861,7 @@ function readUrlParams() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
+async function initApp() {
   window.__agritraceLoaded = true;
 
   populateCropSelect('lotCropSelect', true);
@@ -1865,6 +1874,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Giữ giá trị mặc định
   }
   loadLotInputs();
+  if (typeof syncLotSummary === 'function') syncLotSummary();
 
   try {
     const savedSamples = localStorage.getItem(PLANT_SAMPLES_KEY);
@@ -1883,7 +1893,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   readUrlParams();
 
-  if (ledger.length === 0 && !localStorage.getItem(INIT_FLAG)) {
+  let alreadySeeded = false;
+  try {
+    alreadySeeded = Boolean(localStorage.getItem(INIT_FLAG));
+  } catch (err) {
+    alreadySeeded = false;
+  }
+
+  if (ledger.length === 0 && !alreadySeeded) {
     try {
       await seedSampleData();
     } catch (err) {
@@ -1894,4 +1911,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   } else {
     await refreshVerificationAndUI();
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}
