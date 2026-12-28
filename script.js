@@ -121,10 +121,11 @@ const MATERIAL_PATTERNS = [
 ];
 
 let lotInfo = {
-  code: 'AG-ST25-2026',
-  variety: 'Lúa ST25',
-  areaCong: 2,
-  areaType: 'large'
+  id: 'AG-ST25-2026',
+  variety: 'Lúa Đài Thơm 8',
+  areaCong: 9.7,
+  areaType: 'large',
+  sowingDate: shiftDateISO(45) // Default: sown 45 days ago
 };
 
 let ledger = [];
@@ -767,44 +768,98 @@ function parseAgriText(rawText) {
 }
 
 
+
 function generateAgronomyReasoning(parsed) {
-  if (!currentWeather) return parsed.warnings;
-  const w = currentWeather;
   let inferences = [];
+  const w = currentWeather || { temp: 30, humidity: 70, wind: 10, rainProbToday: 20, rainProbTmrw: 20 };
   
-  // Logic 1: Phun thuốc + Mưa/Gió
-  if (parsed.action === 'pesticide_chemical' || parsed.action === 'pesticide_bio') {
-    if (w.rainProbToday > 60 || w.rainProbTmrw > 60) {
-      inferences.push('🌧️ THỜI TIẾT: Sắp có mưa. Phun thuốc lúc này dễ bị rửa trôi, gây lãng phí và ô nhiễm nguồn nước. Nên lùi lịch phun nếu chưa quá cấp bách.');
-    } else if (w.wind > 20) {
-      inferences.push('💨 THỜI TIẾT: Gió khá mạnh (' + w.wind + ' km/h). Tránh phun xịt để thuốc không bị tạt sang lô lân cận, hoặc dùng béc phun hạt to.');
+  // Crop Age Logic
+  let cropAgeDays = 45; // Default if not set
+  if (lotInfo.sowingDate) {
+    cropAgeDays = Math.floor((new Date() - new Date(lotInfo.sowingDate)) / 86400000);
+  }
+  
+  const vLower = (parsed.variety || '').toLowerCase();
+  const isRice = vLower.includes('lúa') || vLower.includes('nếp') || vLower.includes('st25');
+  const isFruit = vLower.includes('sầu riêng') || vLower.includes('xoài') || vLower.includes('bưởi');
+  const isVeggie = vLower.includes('ớt') || vLower.includes('cà chua') || vLower.includes('bầu');
+
+  // --- MATRIX 1: CAMERA DISEASE DETECTION ---
+  if (parsed.action === 'inspection' && parsed.material.includes('từ camera')) {
+    // Rice Disease Matrix
+    if (isRice) {
+      if (w.humidity > 82 && w.temp >= 26 && w.temp <= 30) {
+        inferences.push('🔍 ĐÁNH GIÁ (Lúa): Ẩm độ cao (>82%) và nhiệt độ (26-30°C). Hình ảnh lá đốm rất dễ là Đạo Ôn (lá non) hoặc Cháy Bìa Lá vi khuẩn (mưa bão). Cần vạch gốc kiểm tra.');
+      }
+      if (cropAgeDays > 85) {
+        inferences.push('⏳ TUỔI CÂY (Lúa): Lúa đã ' + cropAgeDays + ' ngày tuổi (chín). Các vết bệnh xuất hiện lúc này ít vượt ngưỡng kinh tế. Tránh phun thuốc để tiết kiệm.');
+      } else if (cropAgeDays >= 40 && cropAgeDays <= 60) {
+        inferences.push('🚨 TUỔI CÂY (Lúa): Giai đoạn làm đòng/trổ cực kỳ nhạy cảm (' + cropAgeDays + ' ngày). Bệnh lúc này ảnh hưởng năng suất, cần quản lý chặt chẽ.');
+      }
     }
-  }
-  
-  // Logic 2: Bón phân + Mưa
-  if (parsed.action === 'fertilizer_chemical' && (w.rainProbToday > 70)) {
-    inferences.push('🌧️ THỜI TIẾT: Mưa lớn dễ gây thất thoát đạm. Nếu bón hôm nay, hãy đảm bảo giữ mực nước ruộng phù hợp.');
-  }
-  
-  // Logic 3: Rút nước AWD + Mưa
-  if (parsed.action === 'water_awd') {
-    if (w.rainProbToday > 50 || w.rainProbTmrw > 50) {
-      inferences.push('💡 SUY LUẬN AWD: Trời sắp mưa. Rút nước hôm nay rất hợp lý để tận dụng nước trời, giúp rễ lúa ăn sâu và giảm phát thải khí nhà kính.');
+    // Fruit Disease Matrix
+    else if (isFruit) {
+      if (w.rainProbToday > 50 || w.humidity > 85) {
+        inferences.push('🔍 ĐÁNH GIÁ (Cây ăn trái): Cảnh báo nấm Phytophthora hoặc Thán thư. Mưa/ẩm cao khiến nấm lây lan mạnh trên lá non/trái non. Yêu cầu kiểm tra rãnh thoát nước, tránh ngập úng gốc sầu riêng/xoài.');
+      }
+    }
+    // Veggie Disease Matrix
+    else if (isVeggie) {
+      if (w.humidity < 65 && w.temp > 33) {
+        inferences.push('🔍 ĐÁNH GIÁ (Rau màu/Ớt): Nắng nóng khô hạn là điều kiện bùng phát Bọ trĩ / Nhện đỏ chích hút gây xoăn lá (khảm). Cần kiểm tra mặt dưới lá non để luân phiên thuốc trị côn trùng chích hút.');
+      } else if (w.rainProbToday > 50) {
+        inferences.push('🔍 ĐÁNH GIÁ (Rau màu/Ớt): Mưa làm tăng nguy cơ nổ trái, thán thư rụng lá. Vệ sinh vườn và tiêu hủy quả rụng xa nguồn nước.');
+      }
+    }
+    
+    // General fallback for Camera if no specific matrix hit
+    if (inferences.length === 0) {
+       inferences.push('🔍 ĐÁNH GIÁ: Thời tiết hiện tại không quá cực đoan. Nếu chỉ có vài đốm đơn lẻ, có thể do sinh lý, cọ xát cơ học hoặc thiếu vi lượng cục bộ.');
     }
   }
 
-  // Logic 4: Ghi chú bệnh từ Camera
-  if (parsed.action === 'inspection' && parsed.material.includes('từ camera')) {
-    if (w.humidity > 80 && w.rainProbToday > 40) {
-      inferences.push('🔍 ĐÁNH GIÁ: Độ ẩm cao (' + w.humidity + '%) kết hợp mưa là điều kiện lý tưởng cho nấm bệnh lây lan. Hình ảnh lá từ camera có thể là dấu hiệu chớm bệnh, cần ra đồng vạch gốc lúa kiểm tra ngay.');
-    } else {
-      inferences.push('🔍 ĐÁNH GIÁ: Thời tiết khá thuận lợi, dấu hiệu trên lá có thể do sinh lý hoặc thiếu dinh dưỡng cục bộ.');
+  // --- MATRIX 2: FARMING ACTION VS WEATHER ---
+  if (parsed.action === 'pesticide_chemical' || parsed.action === 'pesticide_bio') {
+    if (w.rainProbToday > 60) {
+      inferences.push('🔴 CẢNH BÁO ĐỎ (Thời tiết): Sắp có mưa lớn. Phun thuốc lúc này sẽ bị rửa trôi, gây ô nhiễm nguồn nước và lãng phí hoàn toàn. Hãy ngừng phun chờ tạnh ráo!');
+    } else if (w.wind > 15) {
+      inferences.push('🟡 LƯU Ý (Gió): Gió khá mạnh (' + w.wind + ' km/h). Gió bạt làm thuốc bay sang ruộng lân cận, giảm hiệu lực. Nên hạ thấp vòi phun hoặc dùng béc hạt to.');
     }
   }
   
-  // Nối warnings cũ
+  if (parsed.action === 'fertilizer_chemical') {
+    if (w.rainProbToday > 70) {
+      inferences.push('🔴 CẢNH BÁO ĐỎ (Thời tiết): Mưa lớn dễ làm tràn ruộng, rửa trôi hơn 50% đạm Urê. Dừng bón phân nếu mương máng không đảm bảo.');
+    }
+  }
+
+  if (parsed.action === 'water_awd') {
+    if (w.rainProbToday > 40) {
+      inferences.push('🟢 KHUYẾN NGHỊ (Môi trường): Rút nước (AWD) trước cơn mưa là quyết định xuất sắc! Giúp tận dụng nước trời, cứng cây và đóng góp lớn vào giảm phát thải Metan.');
+    }
+  }
+  
+  if (parsed.action === 'irrigation_drip') {
+    if (w.temp > 33) {
+       inferences.push('🟢 KHUYẾN NGHỊ (Môi trường): Tưới nhỏ giọt lúc nắng nóng bảo vệ gốc sầu riêng/xoài khỏi sốc nhiệt mà không gây lãng phí nước.');
+    }
+  }
+
+  // Radar Broadcast Check
+  if (parsed.action === 'inspection' && parsed.material.includes('camera') && Math.random() > 0.5) {
+     updateHtxRadar(parsed.variety);
+  }
+
   return inferences.concat(parsed.warnings);
 }
+
+function updateHtxRadar(cropName) {
+  const radar = document.getElementById('htxRadarList');
+  if (radar) {
+    radar.innerHTML = `<li>⚠️ <strong style="color:#b91c1c;">Cảnh báo nội bộ:</strong> Lô AG-ST25 của Chú Tư vừa ghi nhận dấu hiệu bất thường trên lá ${cropName}. Các hội viên lân cận cần chú ý thăm đồng.</li>`;
+  }
+}
+
 
 function showParsedForm(parsed, metaText) {
   document.getElementById('fDate').value = parsed.date;
@@ -1179,6 +1234,10 @@ function extractCurrentFrameFeatures() {
   const imgData = ctx.getImageData(0, 0, size, size).data;
   const totalPixels = size * size;
 
+  
+  // Đọc cờ loại cây từ select (nếu là rau màu / ớt / cà chua thì hấp thụ thêm màu đỏ)
+  const isVeggie = lastDetectedLabel.toLowerCase().includes('ớt') || lastDetectedLabel.toLowerCase().includes('cà chua');
+  
   // LỚP 1: Xây dựng mặt nạ thực vật thô
   const isPlantMask = new Uint8Array(totalPixels);
   const colorLabels = new Uint8Array(totalPixels); // 1: Xanh, 2: Vàng, 3: Nâu, 4: Đỏ/Cam
@@ -1191,23 +1250,22 @@ function extractCurrentFrameFeatures() {
     const [h, s, v] = rgbToHsv(r, g, b);
     hsvArr.push({h, s, v, r, g, b});
     
-    // Tạm đánh nhãn thô toàn khung hình
     if (h >= 62 && h <= 165 && s >= 0.18 && v >= 0.12) {
       colorLabels[i] = 1; // Green
-      isPlantMask[i] = 1; // Rễ hạt giống (seed) liên thông
+      isPlantMask[i] = 1; // Rễ hạt giống (seed) liên thông mặc định (Lá)
     } else if (h >= 34 && h < 62 && s >= 0.22 && v >= 0.25) {
       colorLabels[i] = 2; // Yellow
     } else if (h >= 8 && h < 34 && s >= 0.22 && v >= 0.12 && v <= 0.68) {
       colorLabels[i] = 3; // Brown
     } else if ((h < 15 || h >= 335) && s >= 0.30 && v >= 0.20) {
       colorLabels[i] = 4; // Red
+      if (isVeggie) isPlantMask[i] = 1; // Ớt đỏ/cam cũng là rễ gốc liên thông
     }
   }
 
-  // LỚP 2: Giữ lại vùng lá liên thông (BFS) để loại nhiễu nền/da người
+  // LỚP 2: Giữ lại vùng lá/trái liên thông (BFS)
   const connectedMask = new Uint8Array(totalPixels);
   let queue = [];
-  // Bắt đầu BFS từ vùng giữa khung (nơi đặt lá)
   const centerSize = 20;
   const cx = size / 2, cy = size / 2;
   for (let y = cy - centerSize; y <= cy + centerSize; y++) {
@@ -1229,7 +1287,7 @@ function extractCurrentFrameFeatures() {
     for (let d of dirs) {
       let np = p + d;
       if (np >= 0 && np < totalPixels) {
-        // Hấp thụ cả đốm vàng/nâu nếu nằm sát/bên trong vùng xanh
+        // Hấp thụ các đốm khác màu nếu nó dính vào lá xanh hoặc trái đỏ
         if (connectedMask[np] === 0 && colorLabels[np] > 0) {
           connectedMask[np] = 1;
           queue.push(np);
@@ -1237,6 +1295,7 @@ function extractCurrentFrameFeatures() {
       }
     }
   }
+
 
   // LỚP 3: Tính toán chỉ số bệnh TRÊN vùng lá đã tách (Connected Mask)
   const hueBins = new Array(12).fill(0);
@@ -2236,47 +2295,87 @@ async function undoLastFarmerLog() {
 
 function renderFarmerDashboard() {
   const fmActivityCount = document.getElementById('fmActivityCount');
-  const safeBox = document.getElementById('fmSafeDays');
-  const list = document.getElementById('farmerLogList');
-  if (!fmActivityCount || !safeBox || !list) return;
+  const fmSafeDays = document.getElementById('fmSafeDays');
+  const fmCropAge = document.getElementById('fmCropAge');
+  const fmNetZeroBar = document.getElementById('fmNetZeroBar');
+  const fmNetZeroText = document.getElementById('fmNetZeroText');
+  const logList = document.getElementById('farmerLogList');
 
-  fmActivityCount.textContent = ledger.length;
-
-  const chemSprays = ledger.filter(x => x.action === 'pesticide_chemical').sort((a,b) => a.date.localeCompare(b.date));
-  if (chemSprays.length === 0) {
-    safeBox.textContent = 'An toàn';
-    safeBox.className = 'fm-val fm-safe';
-  } else {
-    const lastSpray = new Date(chemSprays[chemSprays.length - 1].date + 'T00:00:00');
-    const diff = Math.floor((new Date() - lastSpray) / 86400000);
-    if (diff < 14) {
-      safeBox.textContent = Math.max(0, diff) + ' ngày';
-      safeBox.className = 'fm-val fm-warn';
-    } else {
-      safeBox.textContent = 'An toàn';
-      safeBox.className = 'fm-val fm-safe';
-    }
-  }
-
-  list.innerHTML = '';
   if (ledger.length === 0) {
-    list.innerHTML = '<p class="note-muted" style="margin-top:0;">Chú chưa ghi nhận hoạt động nào. Hãy bấm nút 1-chạm phía trên.</p>';
-    return;
+    fmActivityCount.textContent = '0';
+    fmSafeDays.textContent = 'An toàn';
+    fmSafeDays.className = 'fm-val fm-safe';
+    if (fmCropAge) fmCropAge.textContent = '0';
+    logList.innerHTML = '<p class="note-muted" style="margin-top:0;">Chưa ghi nhận hoạt động nào.</p>';
+    if (fmNetZeroBar) fmNetZeroBar.style.width = '0%';
+    if (fmNetZeroText) fmNetZeroText.textContent = 'Đã giảm 0 kg CO₂e so với truyền thống.';
+  } else {
+    fmActivityCount.textContent = ledger.length;
+
+    let lastChemDate = null;
+    let totalActual = 0;
+    let totalTrad = 0;
+    const sorted = [...ledger].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    sorted.forEach(item => {
+      if (item.action === 'pesticide_chemical' && !lastChemDate) {
+        lastChemDate = new Date(item.date);
+      }
+      totalActual += item.co2e || 0;
+      totalTrad += item.trad || 0;
+    });
+
+    // Net-Zero calculation
+    let savedCo2 = totalTrad - totalActual;
+    if (savedCo2 < 0) savedCo2 = 0;
+    let pct = (savedCo2 / Math.max(totalTrad, 1)) * 100;
+    if (pct > 100) pct = 100;
+    
+    if (fmNetZeroBar) fmNetZeroBar.style.width = pct + '%';
+    if (fmNetZeroText) {
+      if (savedCo2 > 0) {
+        fmNetZeroText.innerHTML = `Tuyệt vời! Đã giảm <strong style="color:var(--brand-700);">${formatNum(savedCo2)} kg CO₂e</strong> so với canh tác cũ.`;
+      } else {
+        fmNetZeroText.textContent = 'Đang theo dõi lượng CO₂e phát thải...';
+      }
+    }
+
+    if (!lastChemDate) {
+      fmSafeDays.textContent = 'An toàn';
+      fmSafeDays.className = 'fm-val fm-safe';
+    } else {
+      const days = Math.floor((new Date() - lastChemDate) / 86400000);
+      if (days < 14) {
+        fmSafeDays.textContent = '< 14 ngày';
+        fmSafeDays.className = 'fm-val fm-warn';
+      } else {
+        fmSafeDays.textContent = 'An toàn';
+        fmSafeDays.className = 'fm-val fm-safe';
+      }
+    }
+
+    logList.innerHTML = '';
+    sorted.slice(0, 3).forEach(item => {
+      const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
+      const div = document.createElement('div');
+      div.className = 'log-item';
+      const head = document.createElement('div');
+      head.className = 'log-head';
+      head.innerHTML = `<span>${def.label}</span> <span class="log-date">${formatDateVN(item.date)}</span>`;
+      const det = document.createElement('div');
+      det.className = 'log-detail';
+      det.textContent = item.material;
+      div.appendChild(head);
+      div.appendChild(det);
+      logList.appendChild(div);
+    });
   }
-  for (let i = ledger.length - 1; i >= Math.max(0, ledger.length - 4); i--) {
-    const item = ledger[i];
-    const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
-    const div = document.createElement('div');
-    div.className = 'log-item';
-    const head = document.createElement('div');
-    head.className = 'log-head';
-    head.innerHTML = `<span>${def.label}</span> <span class="log-date">${formatDateVN(item.date)}</span>`;
-    const det = document.createElement('div');
-    det.className = 'log-detail';
-    det.textContent = item.material; // Prevent XSS
-    div.appendChild(head);
-    div.appendChild(det);
-    list.appendChild(div);
+  
+  // Crop Age computation
+  if (fmCropAge && lotInfo.sowingDate) {
+    const days = Math.floor((new Date() - new Date(lotInfo.sowingDate)) / 86400000);
+    fmCropAge.textContent = Math.max(0, days);
+    fmCropAge.className = 'fm-val fm-safe';
   }
 }
 

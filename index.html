@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AgriTrace AI — Nhật ký canh tác, Camera đa cây, Sổ cái SHA-256 &amp; Hộ chiếu xanh</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <style>
     [hidden] { display: none !important; }
   </style>
@@ -115,6 +115,7 @@
         <h2 class="farmer-greeting">Chào buổi sáng, chú Tư!</h2>
         <p class="farmer-lot-info" id="farmerLotInfo">Lô AG-ST25-2026 • 2 công lớn Lúa ST25</p>
 
+
         <div class="farmer-metrics">
           <div class="fm-box">
             <div class="fm-val fm-safe" id="fmActivityCount">0</div>
@@ -124,7 +125,20 @@
             <div class="fm-val fm-safe" id="fmSafeDays">An toàn</div>
             <div class="fm-label">Cách ly thuốc<br>BVTV hóa học</div>
           </div>
+          <div class="fm-box">
+            <div class="fm-val fm-safe" id="fmCropAge">0</div>
+            <div class="fm-label">Ngày tuổi<br>(Sinh trưởng)</div>
+          </div>
         </div>
+        
+        <div style="background:#fff; border-radius:8px; padding:12px; margin-top:12px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+          <div style="font-size:0.85rem; color:var(--brand-700); font-weight:600; margin-bottom:4px;">🌱 Tiến trình 1 Triệu Ha Lúa Net-Zero</div>
+          <div style="background:#e2e8e5; height:8px; border-radius:4px; overflow:hidden;">
+            <div id="fmNetZeroBar" style="background:var(--brand-700); height:100%; width:0%; transition:width 0.5s;"></div>
+          </div>
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;" id="fmNetZeroText">Đã giảm 0 kg CO₂e so với truyền thống.</div>
+        </div>
+
       </div>
 
       <div class="quick-actions">
@@ -845,7 +859,7 @@
     })();
   </script>
 
-  <script src="script.js?v=13" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
+  <script src="script.js?v=14" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
   <script>
     if (window.__pendingBootError) {
       window.__showBootError(window.__pendingBootError);
