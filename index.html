@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AgriTrace AI — Nhật ký canh tác, Camera đa cây, Sổ cái SHA-256 &amp; Hộ chiếu xanh</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=12">
   <style>
     [hidden] { display: none !important; }
   </style>
@@ -316,6 +316,7 @@
               <option value="pesticide_bio">Phun chế phẩm sinh học</option>
               <option value="pesticide_chemical">Phun thuốc BVTV hóa học</option>
               <option value="harvest">Thu hoạch</option>
+              <option value="inspection">Giám sát / Kiểm tra thực địa</option>
               <option value="other">Hoạt động khác</option>
             </select>
           </label>
@@ -335,8 +336,12 @@
             Đơn vị
             <select id="fUnit" onchange="updateParsedPreview()">
               <option value="kg">kg</option>
+              <option value="g">g (tự quy đổi sang kg)</option>
               <option value="lít">lít</option>
+              <option value="ml">ml (tự quy đổi sang lít)</option>
               <option value="công">công</option>
+              <option value="bao">bao</option>
+              <option value="chai">chai</option>
               <option value="lần">lần</option>
             </select>
           </label>
@@ -464,7 +469,7 @@
 
           <div class="metrics-row">
             <div class="metric-chip mc-green">
-              <span>Xanh lá (ExG)</span>
+              <span>Xanh lá (HSV)</span>
               <strong id="mGreen">0%</strong>
             </div>
             <div class="metric-chip mc-yellow">
@@ -491,12 +496,12 @@
         </div>
       </div>
 
-      <!-- Khung dạy AI thu gọn cho gọn lúc trình bày -->
+      <!-- Khung dạy AI (Tùy chọn nâng cao - Không bắt buộc) -->
       <details class="drawer-card">
         <summary class="drawer-summary">
           <div class="drawer-summary-left">
-            <span class="drawer-kicker">Huấn luyện nhanh</span>
-            <span class="lot-pill-summary">Dạy AI phân biệt nhiều cây ngay trên camera (KNN)</span>
+            <span class="drawer-kicker">Tùy chọn nâng cao</span>
+            <span class="lot-pill-summary">Dạy AI phân biệt nhiều cây bằng KNN (Dành cho demo/kỹ thuật)</span>
           </div>
           <span class="drawer-toggle-pill">
             <span>Mở bộ dạy mẫu</span>
@@ -823,7 +828,7 @@
     })();
   </script>
 
-  <script src="script.js" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
+  <script src="script.js?v=12" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
   <script>
     if (window.__pendingBootError) {
       window.__showBootError(window.__pendingBootError);
@@ -833,7 +838,7 @@
       var box = document.getElementById('runtimeErrorBanner');
       if (!window.__agritraceLoaded && (!box || box.hidden)) {
         window.__showBootError(
-          'Tệp script.js đã tải nhưng chưa khởi chạy xong! Kiểm tra trên GitHub: tệp script.js có bị chép thiếu/thừa dòng khi dán không (bản chuẩn 1.897 dòng, dòng cuối là });). ' +
+          'Tệp script.js đã tải nhưng chưa khởi chạy xong! Kiểm tra trên GitHub: tệp script.js có bị chép thiếu/thừa dòng khi dán không (bản chuẩn 2.104 dòng, dòng cuối là };). ' +
           'Hoặc nhấn F12 -> Console để xem lỗi chi tiết.'
         );
       }

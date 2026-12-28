@@ -58,6 +58,7 @@ const ACTION_DEFS = {
   pesticide_bio:       { label: 'Phun chế phẩm sinh học',          mode: 'unit', actual: 0.45,  trad: 1.80,  defaultUnit: 'lít'  },
   pesticide_chemical:  { label: 'Phun thuốc BVTV hóa học',         mode: 'unit', actual: 3.60,  trad: 3.60,  defaultUnit: 'lít'  },
   harvest:             { label: 'Thu hoạch',                       mode: 'm2',   actual: 0.018, trad: 0.020, defaultUnit: 'công' },
+  inspection:          { label: 'Giám sát / Kiểm tra thực địa',    mode: 'unit', actual: 0.00,  trad: 0.00,  defaultUnit: 'lần'  },
   other:               { label: 'Hoạt động khác',                  mode: 'unit', actual: 1.00,  trad: 1.00,  defaultUnit: 'lần'  }
 };
 
@@ -67,6 +68,30 @@ const MATERIAL_PATTERNS = [
   ['phân hữu cơ', 'Phân hữu cơ'],
   ['phan huu co', 'Phân hữu cơ'],
   ['phân chuồng', 'Phân chuồng ủ hoai'],
+  ['phan chuong', 'Phân chuồng ủ hoai'],
+  ['phan dam', 'Phân đạm'],
+  ['phân lân', 'Phân lân'],
+  ['phan lan', 'Phân lân'],
+  ['humic', 'Phân Humic'],
+  ['canxi bo', 'Canxi Bo'],
+  ['trichoderma', 'Nấm đối kháng Trichoderma'],
+  ['tricoderma', 'Nấm đối kháng Trichoderma'],
+  ['nấm đối kháng', 'Nấm đối kháng'],
+  ['vôi nông nghiệp', 'Vôi nông nghiệp'],
+  ['vôi bột', 'Vôi nông nghiệp'],
+  ['dao on', 'Thuốc trị đạo ôn'],
+  ['cháy bìa lá', 'Thuốc trị cháy bìa lá'],
+  ['chay bia la', 'Thuốc trị cháy bìa lá'],
+  ['lem lép hạt', 'Thuốc trị lem lép hạt'],
+  ['lem lep hat', 'Thuốc trị lem lép hạt'],
+  ['ốc bươu vàng', 'Thuốc trừ ốc bươu vàng'],
+  ['thuoc ray', 'Thuốc trị rầy nâu'],
+  ['ray nau', 'Thuốc trị rầy nâu'],
+  ['thuoc tru sau', 'Thuốc trừ sâu'],
+  ['thuoc sau', 'Thuốc trừ sâu'],
+  ['thuoc co', 'Thuốc trừ cỏ'],
+  ['thuoc bvtv', 'Thuốc BVTV'],
+
   ['phân urê', 'Phân urê'],
   ['phan ure', 'Phân urê'],
   ['urê', 'Phân urê'],
@@ -189,35 +214,42 @@ function populateCropSelect(selectId, includeCustom) {
 }
 
 function detectCropFromText(rawText) {
-  const lower = rawText.toLowerCase();
+  const lower = String(rawText || '').toLowerCase();
   const candidates = [];
   CROP_CATALOG.forEach(crop => {
     crop.keywords.forEach(kw => {
-      candidates.push({ kw: kw, name: crop.name });
+      candidates.push({ kw: kw.toLowerCase(), name: crop.name });
     });
   });
   candidates.sort((a, b) => b.kw.length - a.kw.length);
 
+  const boundaryLeft = '(^|[\\s,.;:!?()\\[\\]/\\-"\'])';
+  const boundaryRight = '($|[\\s,.;:!?()\\[\\]/\\-"\'])';
+
   for (let i = 0; i < candidates.length; i++) {
     const kw = candidates[i].kw;
-    const isShort = kw.length <= 3;
-    if (isShort) {
-      const rx = new RegExp('(^|[\\s,.;:!?])' + escapeRegex(kw) + '($|[\\s,.;:!?])', 'i');
-      if (rx.test(lower)) return candidates[i].name;
-    } else if (lower.indexOf(kw) !== -1) {
-      return candidates[i].name;
+    const ambiguousNoAccent = (kw === 'buoi' || kw === 'nhan');
+    if (ambiguousNoAccent && /\b(buoi sang|buoi chieu|buoi toi|xac nhan|ghi nhan|cong nhan)\b/.test(lower)) {
+      continue;
     }
+    const rx = new RegExp(boundaryLeft + escapeRegex(kw) + boundaryRight, 'i');
+    if (rx.test(lower)) return candidates[i].name;
   }
   return null;
 }
 
-function calcCarbon(action, qty, areaM2) {
+function calcCarbon(action, qty, areaM2, unit) {
   const def = ACTION_DEFS[action] || ACTION_DEFS.other;
   if (def.mode === 'm2') {
     const m2 = Math.max(0, Number(areaM2) || 0);
     return { actual: round2(m2 * def.actual), trad: round2(m2 * def.trad) };
   }
-  const q = Math.max(0, Number(qty) || 0);
+  let q = Math.max(0, Number(qty) || 0);
+  const u = String(unit || def.defaultUnit || '').toLowerCase();
+  if ((def.defaultUnit === 'kg' && (u === 'g' || u === 'gram')) ||
+      (def.defaultUnit === 'lít' && u === 'ml')) {
+    q = q / 1000;
+  }
   return { actual: round2(q * def.actual), trad: round2(q * def.trad) };
 }
 
@@ -253,7 +285,7 @@ async function createSignedEntry(fields, prevHash, index) {
   const areaCong = round2(Number(fields.areaCong) || lotInfo.areaCong);
   const areaM2 = Math.round(areaCong * areaObj.m2);
   const quantity = round2(Number(fields.quantity) || 0);
-  const carbon = calcCarbon(fields.action, quantity, areaM2);
+  const carbon = calcCarbon(fields.action, quantity, areaM2, fields.unit);
 
   const entry = {
     id: fields.id || ('BK-' + String(index + 1).padStart(3, '0') + '-' + Date.now().toString(36).slice(-4)),
@@ -563,6 +595,13 @@ function parseAgriText(rawText) {
     matchedRules++;
   }
 
+  const isQuestionOrSymptom = /xử\s*lý|sử\s*lý|như\s*nào|thế\s*nào|làm\s*sao|cách\s*trị|bị\s*vàng|vàng\s*lá|thiếu\s*phân|bị\s*bệnh|sâu\s*bệnh|\?/.test(normalized);
+  if (action === 'other' && isQuestionOrSymptom) {
+    action = 'inspection';
+    matchedRules++;
+    warnings.push('Ô này dùng để ghi nhật ký canh tác, không phải chatbot tư vấn. Đã tạm chuyển thành "Giám sát / Kiểm tra thực địa" để lưu ghi chú.');
+  }
+
   let areaCong = lotInfo.areaCong;
   let areaType = lotInfo.areaType;
   const areaRegex = /(\d+(?:\.\d+)?)\s*(công\s*tầm\s*lớn|cong\s*tam\s*lon|công\s*lớn|cong\s*lon|tầm\s*lớn|tam\s*lon|công\s*tầm\s*nhỏ|cong\s*tam\s*nho|công\s*nhỏ|cong\s*nho|tầm\s*nhỏ|tam\s*nho|công|cong|hecta|ha|m²|m2)(?=$|[\s,.;:!?])/i;
@@ -607,8 +646,8 @@ function parseAgriText(rawText) {
       qty = val;
       unit = 'kg';
     } else if (rawUnit === 'gram' || rawUnit === 'g') {
-      qty = round2(val / 1000);
-      unit = 'kg';
+      qty = val;
+      unit = 'g';
     } else if (rawUnit === 'tấn' || rawUnit === 'tan') {
       qty = round2(val * 1000);
       unit = 'kg';
@@ -616,8 +655,8 @@ function parseAgriText(rawText) {
       qty = val;
       unit = 'lít';
     } else if (rawUnit === 'ml') {
-      qty = round2(val / 1000);
-      unit = 'lít';
+      qty = val;
+      unit = 'ml';
     } else if (rawUnit === 'lần' || rawUnit === 'lan') {
       qty = val;
       unit = 'lần';
@@ -626,16 +665,18 @@ function parseAgriText(rawText) {
       unit = def.defaultUnit;
       warnings.push('Đơn vị "' + rawUnit + '" không cố định trọng lượng — vui lòng kiểm tra lại số ' + def.defaultUnit + ' thực tế.');
     }
-  } else if (def.mode === 'unit') {
+  } else if (def.mode === 'unit' && action !== 'inspection') {
     warnings.push('Chưa thấy rõ số lượng vật tư — vui lòng nhập tay trước khi lưu.');
   }
 
-  let material = def.label;
-  for (let i = 0; i < MATERIAL_PATTERNS.length; i++) {
-    if (normalized.indexOf(MATERIAL_PATTERNS[i][0]) !== -1) {
-      material = MATERIAL_PATTERNS[i][1];
-      matchedRules++;
-      break;
+  let material = (action === 'other' || action === 'inspection') ? rawText.trim() : def.label;
+  if (action !== 'inspection') {
+    for (let i = 0; i < MATERIAL_PATTERNS.length; i++) {
+      if (normalized.indexOf(MATERIAL_PATTERNS[i][0]) !== -1) {
+        material = MATERIAL_PATTERNS[i][1];
+        matchedRules++;
+        break;
+      }
     }
   }
 
@@ -691,12 +732,14 @@ function showParsedForm(parsed, metaText) {
 
 function parseFromInput() {
   const raw = document.getElementById('voiceText').value.trim();
+  const status = document.getElementById('voiceStatus');
   if (!raw) {
-    document.getElementById('voiceStatus').textContent = 'Hãy đọc mic, chọn câu mẫu hoặc gõ 1 câu trước khi bóc tách.';
+    status.textContent = 'Hãy đọc mic, chọn câu mẫu hoặc gõ 1 câu trước khi bóc tách.';
     return;
   }
   const parsed = parseAgriText(raw);
   showParsedForm(parsed, 'Khớp ' + parsed.matchedRules + ' quy tắc NLP');
+  status.textContent = '✅ Đã bóc tách xong — hãy kiểm tra số lượng, đơn vị và diện tích trước khi lưu.';
 }
 
 function toggleManualForm() {
@@ -721,10 +764,11 @@ function toggleManualForm() {
 function updateParsedPreview() {
   const action = document.getElementById('fAction').value;
   const qty = parseFloat(document.getElementById('fQty').value) || 0;
+  const unit = document.getElementById('fUnit').value;
   const areaCong = parseFloat(document.getElementById('fArea').value) || lotInfo.areaCong;
   const areaType = document.getElementById('fAreaType').value === 'small' ? 'small' : 'large';
   const areaM2 = Math.round(areaCong * AREA_TYPES[areaType].m2);
-  const carbon = calcCarbon(action, qty, areaM2);
+  const carbon = calcCarbon(action, qty, areaM2, unit);
 
   document.getElementById('fAreaM2').textContent = areaM2.toLocaleString('vi-VN') + ' m²';
   document.getElementById('fCo2Actual').textContent = formatNum(carbon.actual) + ' kg CO₂e';
@@ -733,17 +777,37 @@ function updateParsedPreview() {
 
 async function saveEntry() {
   if (localStorage.getItem(BACKUP_KEY)) {
-    const proceed = confirm('Chuỗi hiện đang bị cảnh báo sửa lén. Bạn vẫn muốn ghi tiếp khối mới?');
+    const proceed = confirm(
+      'Chuỗi đang ở trạng thái cảnh báo sửa lén. Nếu ghi thêm khối mới, việc bấm "Hoàn tác sửa lén" sau đó sẽ ghi đè làm mất khối mới. Bạn vẫn muốn ghi?'
+    );
     if (!proceed) return;
+  }
+
+  const rawQty = parseFloat(document.getElementById('fQty').value);
+  const rawArea = parseFloat(document.getElementById('fArea').value);
+  const material = document.getElementById('fMaterial').value.trim();
+
+  if (!Number.isFinite(rawQty) || rawQty < 0) {
+    alert('Số lượng phải là số không âm (>= 0).');
+    return;
+  }
+  if (!Number.isFinite(rawArea) || rawArea <= 0) {
+    alert('Diện tích phải lớn hơn 0 công.');
+    return;
+  }
+  if (!material) {
+    alert('Hãy nhập Vật tư / Mô tả ngắn trước khi ghi sổ.');
+    document.getElementById('fMaterial').focus();
+    return;
   }
 
   const fields = {
     date: document.getElementById('fDate').value || todayISO(),
     action: document.getElementById('fAction').value,
-    material: document.getElementById('fMaterial').value.trim(),
-    quantity: parseFloat(document.getElementById('fQty').value) || 0,
+    material: material,
+    quantity: round2(rawQty),
     unit: document.getElementById('fUnit').value,
-    areaCong: parseFloat(document.getElementById('fArea').value) || lotInfo.areaCong,
+    areaCong: round2(rawArea),
     areaType: document.getElementById('fAreaType').value === 'small' ? 'small' : 'large',
     variety: document.getElementById('fVariety').value.trim() || lotInfo.variety,
     rawText: document.getElementById('voiceText').value.trim()
@@ -974,11 +1038,15 @@ function extractCurrentFrameFeatures() {
     return null;
   }
 
-  // Cắt vùng giữa (khớp khung xanh trên màn hình) để giảm nhiễu nền
-  const cropSide = Math.round(Math.min(sw, sh) * 0.72);
-  const sx = Math.round((sw - cropSide) / 2);
-  const sy = Math.round((sh - cropSide) / 2);
-  ctx.drawImage(src, sx, sy, cropSide, cropSide, 0, 0, size, size);
+  // Cắt vùng giữa (khớp đúng khung nét đứt 68% trên màn hình hiển thị 4:3) để giảm nhiễu nền
+  // Khung camera luôn hiển thị object-fit: cover nên cắt theo trung tâm
+  const cw = sw;
+  const ch = sh;
+  const cropW = Math.round(cw * 0.68);
+  const cropH = Math.round(ch * 0.68);
+  const sx = Math.round((cw - cropW) / 2);
+  const sy = Math.round((ch - cropH) / 2);
+  ctx.drawImage(src, sx, sy, cropW, cropH, 0, 0, size, size);
 
   const imgData = ctx.getImageData(0, 0, size, size).data;
   const totalPixels = size * size;
@@ -1050,9 +1118,13 @@ function extractCurrentFrameFeatures() {
     }
   }
 
+  // Chỉ tính tỉ lệ bệnh trên tổng diện tích thực vật (xanh + vàng + nâu), không chia cho phông nền
+  const plantPixels = Math.max(1, greenCnt + yellowCnt + brownCnt);
+  const isLeafDetected = (plantPixels / totalPixels) > 0.12; // Nếu phần thực vật chiếm >12% khung hình
+  
   const greenRatio = greenCnt / totalPixels;
-  const yellowRatio = yellowCnt / totalPixels;
-  const brownRatio = brownCnt / totalPixels;
+  const yellowRatio = yellowCnt / plantPixels; // Tính trên vùng thực vật
+  const brownRatio = brownCnt / plantPixels;   // Tính trên vùng thực vật
   const redRatio = redCnt / totalPixels;
   const avgSat = satSum / totalPixels;
   const avgVal = valSum / totalPixels;
@@ -1084,6 +1156,8 @@ function extractCurrentFrameFeatures() {
   return {
     vec: normVec,
     stats: {
+      isLeafDetected: isLeafDetected,
+      plantCoverage: Math.round((plantPixels / totalPixels) * 100),
       greenPct: Math.round(greenRatio * 100),
       yellowPct: Math.round(yellowRatio * 100),
       brownPct: Math.round(brownRatio * 100),
@@ -1159,18 +1233,18 @@ function analyzeOnce() {
   }
 
   const healthNote = document.getElementById('camHealthNote');
-  if (s.brownPct >= 14) {
-    healthNote.className = 'health-note health-warn';
-    healthNote.textContent = '⚠️ Phát hiện vùng màu nâu cao (' + s.brownPct + '%): có thể là đốm cháy/nấm bệnh hoặc đất nền — nên kiểm tra sát lá.';
-  } else if (s.yellowPct >= 18) {
-    healthNote.className = 'health-note health-warn';
-    healthNote.textContent = '⚠️ Tỉ lệ màu vàng cao (' + s.yellowPct + '%): có thể là lá úa, thiếu dinh dưỡng hoặc trái chín vàng.';
-  } else if (s.greenPct >= 28) {
-    healthNote.className = 'health-note health-ok';
-    healthNote.textContent = '✅ Sắc tố xanh lá tốt (' + s.greenPct + '%) trong khung quét (ước tính quang học sơ bộ).';
-  } else {
+  if (!s.isLeafDetected) {
     healthNote.className = 'health-note';
-    healthNote.textContent = 'Gợi ý: đưa lá/trái gần hơn vào chính giữa khung xanh trên nền đều màu để đo chuẩn hơn.';
+    healthNote.textContent = 'Gợi ý: Đưa lá gần hơn vào chính giữa khung nét đứt, tránh dính đồ vật hoặc da người làm nhiễu nền.';
+  } else if (s.brownPct >= 8) {
+    healthNote.className = 'health-note health-warn';
+    healthNote.textContent = '⚠️ Phát hiện đốm nâu/cháy chiếm ' + s.brownPct + '% vùng lá: nghi ngờ nấm bệnh — nên kiểm tra mặt dưới lá.';
+  } else if (s.yellowPct >= 12) {
+    healthNote.className = 'health-note health-warn';
+    healthNote.textContent = '⚠️ Tỉ lệ màu vàng chiếm ' + s.yellowPct + '% vùng lá: có thể lá đang úa hoặc thiếu dinh dưỡng.';
+  } else {
+    healthNote.className = 'health-note health-ok';
+    healthNote.textContent = '✅ Sắc tố xanh tốt, chưa thấy dấu hiệu đốm bệnh rõ rệt trên bề mặt lá này.';
   }
 
   const predHero = document.getElementById('camTopPred');
@@ -1180,19 +1254,19 @@ function analyzeOnce() {
 
   const predictions = classifyFeatures(extracted.vec);
   if (predictions.length === 0) {
-    lastDetectedLabel = '';
-    useBtn.disabled = true;
+    // Không bắt buộc phải có mẫu dạy. Cho phép lưu bằng tên lô đang chọn
+    lastDetectedLabel = lotInfo.variety || 'Cây chưa xác định';
+    useBtn.disabled = false;
 
-    let opticalHint = 'Chưa phân loại cụ thể (chưa có mẫu cây nào được dạy)';
-    if (s.redPct >= 12) opticalHint = 'Nhận xét sơ bộ: có hoa / quả sắc đỏ-cam (VD: thanh long, ớt chín, cà chua)';
-    else if (s.yellowPct >= 18) opticalHint = 'Nhận xét sơ bộ: tán vàng / quả vàng (VD: xoài chín, lá vàng úa)';
-    else if (s.greenPct >= 25) opticalHint = 'Nhận xét sơ bộ: tán lá xanh (hãy quay 5 mẫu để dạy tên cây cụ thể)';
+    let opticalHint = 'Không có mẫu AI nhận diện cây tự động.';
+    if (s.redPct >= 12) opticalHint = 'Có sắc đỏ/cam (có thể là quả chín hoặc hoa).';
+    else if (s.isLeafDetected) opticalHint = 'Phát hiện vùng thực vật, đã lấy tên cây từ Lô đang chọn.';
 
     predHero.textContent = opticalHint;
     const hint = document.createElement('div');
     hint.className = 'note-muted';
     hint.style.margin = '4px 0 0';
-    hint.textContent = 'Bắt đầu ngay: chọn cây ở khung "Dạy AI phân biệt nhiều cây" bên dưới rồi bấm "Quay nhanh 5 mẫu".';
+    hint.textContent = '(Bạn có thể nạp mẫu KNN ở tùy chọn bên dưới để AI tự nhận tên cây)';
     predBars.appendChild(hint);
     return;
   }
@@ -1394,20 +1468,22 @@ function importSamplesJSON(event) {
 function applyDetectedCropToLog() {
   if (!lastDetectedLabel) return;
   openTab('voice');
-  const note = 'Kiểm tra thực địa ' + lotInfo.areaCong + ' ' + AREA_TYPES[lotInfo.areaType].short + ' ' + lastDetectedLabel;
-  document.getElementById('voiceText').value = note;
+  const voiceEl = document.getElementById('voiceText');
+  if (!voiceEl.value.trim()) {
+    voiceEl.value = 'Kiểm tra thực địa ' + lotInfo.areaCong + ' ' + AREA_TYPES[lotInfo.areaType].short + ' ' + lastDetectedLabel;
+  }
   document.getElementById('voiceStatus').textContent = '📷 Đã nhận cây từ camera: ' + lastDetectedLabel + ' — hãy kiểm tra & lưu.';
   showParsedForm({
     date: todayISO(),
-    action: 'other',
+    action: 'inspection',
     material: 'Kiểm tra / Quan sát từ camera',
     quantity: 1,
     unit: 'lần',
     areaCong: lotInfo.areaCong,
     areaType: lotInfo.areaType,
     variety: lastDetectedLabel,
-    warnings: ['Cây được điền tự động từ Camera AI — hãy chọn đúng loại hoạt động nếu bón phân/phun thuốc.']
-  }, 'Nhận diện từ camera');
+    warnings: ['Đã ghi nhận tình trạng lá từ camera. Đừng quên kiểm tra mặt dưới lá hoặc gốc trước khi lưu sổ.']
+  }, 'Kiểm tra từ camera');
 }
 
 /* ========================================================================
@@ -1863,6 +1939,16 @@ function readUrlParams() {
 
 async function initApp() {
   window.__agritraceLoaded = true;
+
+  const voiceInput = document.getElementById('voiceText');
+  if (voiceInput) {
+    voiceInput.addEventListener('input', () => {
+      const status = document.getElementById('voiceStatus');
+      if (status && status.textContent.indexOf('Hãy đọc mic') !== -1) {
+        status.textContent = '';
+      }
+    });
+  }
 
   populateCropSelect('lotCropSelect', true);
   populateCropSelect('trainCropSelect', false);
