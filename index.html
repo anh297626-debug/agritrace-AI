@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AgriTrace AI — Nhật ký canh tác, Camera đa cây, Sổ cái SHA-256 &amp; Hộ chiếu xanh</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <style>
     [hidden] { display: none !important; }
   </style>
@@ -113,7 +113,7 @@
     <div id="farmerView">
       <div class="farmer-hero">
         <h2 class="farmer-greeting">Chào buổi sáng, chú Tư!</h2>
-        <p class="farmer-lot-info">Lô AG-ST25-2026 • 2 công lớn Lúa ST25</p>
+        <p class="farmer-lot-info" id="farmerLotInfo">Lô AG-ST25-2026 • 2 công lớn Lúa ST25</p>
 
         <div class="farmer-metrics">
           <div class="fm-box">
@@ -374,6 +374,23 @@
       </div>
 
       <!-- Nhật ký gần nhất -->
+
+      <!-- MODULE THỜI TIẾT THỰC ĐỊA -->
+      <div class="weather-module" id="weatherBox" style="margin-bottom: 16px; padding: 12px; background: var(--info-bg); border: 1px solid var(--info-border); border-radius: var(--radius-md); font-size: 0.9rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+          <strong style="color: var(--info-text); display:flex; align-items:center; gap:6px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            Thời tiết khu vực
+          </strong>
+          <select id="wLocation" onchange="fetchWeather()" style="font-size:0.85rem; padding: 4px 8px; border-radius:4px; border:1px solid #ccc; background:#fff;">
+            <option value="10.37,105.43">Long Xuyên</option>
+            <option value="10.70,105.11">Châu Đốc</option>
+            <option value="10.38,104.99">Tri Tôn</option>
+            <option value="9.88,105.15" selected>Giồng Riềng (Mặc định)</option>
+          </select>
+        </div>
+        <div id="wData" style="color: var(--text-secondary);">Đang lấy dữ liệu...</div>
+      </div>
       <div class="section-divider">
         <div class="list-header">
           <h3>Nhật ký gần nhất</h3>
@@ -828,7 +845,7 @@
     })();
   </script>
 
-  <script src="script.js?v=12" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
+  <script src="script.js?v=13" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
   <script>
     if (window.__pendingBootError) {
       window.__showBootError(window.__pendingBootError);
@@ -838,7 +855,7 @@
       var box = document.getElementById('runtimeErrorBanner');
       if (!window.__agritraceLoaded && (!box || box.hidden)) {
         window.__showBootError(
-          'Tệp script.js đã tải nhưng chưa khởi chạy xong! Kiểm tra trên GitHub: tệp script.js có bị chép thiếu/thừa dòng khi dán không (bản chuẩn 2.104 dòng, dòng cuối là };). ' +
+          'Tệp script.js đã tải nhưng chưa khởi chạy xong! Kiểm tra trên GitHub: tệp script.js có bị chép thiếu/thừa dòng khi dán không (bản chuẩn 2.155 dòng, dòng cuối là };). ' +
           'Hoặc nhấn F12 -> Console để xem lỗi chi tiết.'
         );
       }

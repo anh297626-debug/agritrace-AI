@@ -520,6 +520,71 @@ function openTab(tabId) {
   }
 }
 
+
+// ================= WEATHER MODULE =================
+let currentWeather = null;
+
+async function fetchWeather() {
+  const loc = document.getElementById('wLocation').value.split(',');
+  const lat = loc[0], lon = loc[1];
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&daily=precipitation_probability_max&timezone=Asia%2FHo_Chi_Minh&forecast_days=3`;
+  
+  const box = document.getElementById('wData');
+  box.textContent = 'Đang tải dữ liệu thời tiết thực địa (Open-Meteo)...';
+  
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Network response was not ok');
+    const data = await res.json();
+    const cur = data.current;
+    const daily = data.daily;
+    const rainProb = daily.precipitation_probability_max[0];
+    const rain24h = daily.precipitation_probability_max[1];
+    
+    currentWeather = {
+      temp: cur.temperature_2m,
+      humidity: cur.relative_humidity_2m,
+      wind: cur.wind_speed_10m,
+      rainProbToday: rainProb,
+      rainProbTmrw: rain24h,
+      timestamp: new Date().getTime()
+    };
+    
+    localStorage.setItem('agritrace_weather_cache', JSON.stringify(currentWeather));
+    renderWeather();
+  } catch (err) {
+    const cached = localStorage.getItem('agritrace_weather_cache');
+    if (cached) {
+      currentWeather = JSON.parse(cached);
+      renderWeather(true); // isOffline
+    } else {
+      currentWeather = { temp: 31, humidity: 75, wind: 12, rainProbToday: 40, rainProbTmrw: 60 };
+      renderWeather(true);
+    }
+  }
+}
+
+function renderWeather(isOffline = false) {
+  if (!currentWeather) return;
+  const w = currentWeather;
+  const box = document.getElementById('wData');
+  const offlineTag = isOffline ? ' <span style="font-size:0.75rem; color:#b91c1c; border:1px solid #fca5a5; background:#fef2f2; padding:2px 4px; border-radius:4px; margin-left:8px;">Mạng yếu - Lưu tạm ngoại tuyến</span>' : '';
+  
+  let rainNote = w.rainProbToday > 50 ? 'Khả năng mưa cao hôm nay.' : (w.rainProbTmrw > 50 ? 'Có thể mưa ngày mai.' : 'Thời tiết tạnh ráo.');
+  
+  box.innerHTML = `
+    <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center;">
+      <span>🌡️ ${w.temp}°C</span>
+      <span>💧 Ẩm: ${w.humidity}%</span>
+      <span>💨 Gió: ${w.wind} km/h</span>
+      <span>🌧️ Xác suất mưa: ${w.rainProbToday}%</span>
+    </div>
+    <div style="margin-top: 6px; font-weight: 500; font-size: 0.85rem; color: var(--brand-700);">
+      💡 ${rainNote}${offlineTag}
+    </div>
+  `;
+}
+
 /* ========================================================================
  * TAB 1: NHẬT KÝ GIỌNG NÓI & BÓC TÁCH AI
  * ======================================================================== */
@@ -701,6 +766,46 @@ function parseAgriText(rawText) {
   };
 }
 
+
+function generateAgronomyReasoning(parsed) {
+  if (!currentWeather) return parsed.warnings;
+  const w = currentWeather;
+  let inferences = [];
+  
+  // Logic 1: Phun thuốc + Mưa/Gió
+  if (parsed.action === 'pesticide_chemical' || parsed.action === 'pesticide_bio') {
+    if (w.rainProbToday > 60 || w.rainProbTmrw > 60) {
+      inferences.push('🌧️ THỜI TIẾT: Sắp có mưa. Phun thuốc lúc này dễ bị rửa trôi, gây lãng phí và ô nhiễm nguồn nước. Nên lùi lịch phun nếu chưa quá cấp bách.');
+    } else if (w.wind > 20) {
+      inferences.push('💨 THỜI TIẾT: Gió khá mạnh (' + w.wind + ' km/h). Tránh phun xịt để thuốc không bị tạt sang lô lân cận, hoặc dùng béc phun hạt to.');
+    }
+  }
+  
+  // Logic 2: Bón phân + Mưa
+  if (parsed.action === 'fertilizer_chemical' && (w.rainProbToday > 70)) {
+    inferences.push('🌧️ THỜI TIẾT: Mưa lớn dễ gây thất thoát đạm. Nếu bón hôm nay, hãy đảm bảo giữ mực nước ruộng phù hợp.');
+  }
+  
+  // Logic 3: Rút nước AWD + Mưa
+  if (parsed.action === 'water_awd') {
+    if (w.rainProbToday > 50 || w.rainProbTmrw > 50) {
+      inferences.push('💡 SUY LUẬN AWD: Trời sắp mưa. Rút nước hôm nay rất hợp lý để tận dụng nước trời, giúp rễ lúa ăn sâu và giảm phát thải khí nhà kính.');
+    }
+  }
+
+  // Logic 4: Ghi chú bệnh từ Camera
+  if (parsed.action === 'inspection' && parsed.material.includes('từ camera')) {
+    if (w.humidity > 80 && w.rainProbToday > 40) {
+      inferences.push('🔍 ĐÁNH GIÁ: Độ ẩm cao (' + w.humidity + '%) kết hợp mưa là điều kiện lý tưởng cho nấm bệnh lây lan. Hình ảnh lá từ camera có thể là dấu hiệu chớm bệnh, cần ra đồng vạch gốc lúa kiểm tra ngay.');
+    } else {
+      inferences.push('🔍 ĐÁNH GIÁ: Thời tiết khá thuận lợi, dấu hiệu trên lá có thể do sinh lý hoặc thiếu dinh dưỡng cục bộ.');
+    }
+  }
+  
+  // Nối warnings cũ
+  return inferences.concat(parsed.warnings);
+}
+
 function showParsedForm(parsed, metaText) {
   document.getElementById('fDate').value = parsed.date;
   document.getElementById('fAction').value = parsed.action;
@@ -714,11 +819,23 @@ function showParsedForm(parsed, metaText) {
 
   const warnBox = document.getElementById('parseWarnings');
   warnBox.innerHTML = '';
-  if (parsed.warnings && parsed.warnings.length > 0) {
-    parsed.warnings.forEach(w => {
+  const advancedInsights = generateAgronomyReasoning(parsed);
+  
+  if (advancedInsights && advancedInsights.length > 0) {
+    const head = document.createElement('div');
+    head.style.fontWeight = '600';
+    head.style.marginBottom = '6px';
+    head.style.color = 'var(--brand-800)';
+    head.textContent = '🧠 Trợ lý Suy luận Nông học:';
+    warnBox.appendChild(head);
+    
+    advancedInsights.forEach(w => {
       const p = document.createElement('div');
       p.className = 'warning-item';
-      p.textContent = '⚠️ ' + w;
+      p.style.borderLeft = w.includes('THỜI TIẾT') || w.includes('ĐÁNH GIÁ') || w.includes('SUY LUẬN') ? '3px solid var(--brand-700)' : '3px solid #fbbf24';
+      p.style.paddingLeft = '8px';
+      p.style.marginBottom = '6px';
+      p.textContent = (w.includes('THỜI TIẾT') || w.includes('ĐÁNH GIÁ') || w.includes('SUY LUẬN')) ? w : '⚠️ ' + w;
       warnBox.appendChild(p);
     });
     warnBox.hidden = false;
@@ -1038,83 +1155,132 @@ function extractCurrentFrameFeatures() {
     return null;
   }
 
-  // Cắt vùng giữa (khớp đúng khung nét đứt 68% trên màn hình hiển thị 4:3) để giảm nhiễu nền
-  // Khung camera luôn hiển thị object-fit: cover nên cắt theo trung tâm
-  const cw = sw;
-  const ch = sh;
-  const cropW = Math.round(cw * 0.68);
-  const cropH = Math.round(ch * 0.68);
-  const sx = Math.round((cw - cropW) / 2);
-  const sy = Math.round((ch - cropH) / 2);
-  ctx.drawImage(src, sx, sy, cropW, cropH, 0, 0, size, size);
+  // Sửa lỗi bù tỷ lệ object-fit: cover trên thẻ <video>
+  let cw = sw, ch = sh, sx = 0, sy = 0;
+  const stageRatio = 4 / 3;
+  const srcRatio = sw / sh;
+  if (srcRatio > stageRatio) {
+    // Video rộng hơn khung -> cắt bỏ 2 bên
+    cw = sh * stageRatio;
+    sx = (sw - cw) / 2;
+  } else {
+    // Video cao hơn khung -> cắt bỏ trên dưới
+    ch = sw / stageRatio;
+    sy = (sh - ch) / 2;
+  }
+  
+  // Khung nét đứt 68%
+  const cropW = cw * 0.68;
+  const cropH = ch * 0.68;
+  const finalSx = sx + (cw - cropW) / 2;
+  const finalSy = sy + (ch - cropH) / 2;
+  ctx.drawImage(src, finalSx, finalSy, cropW, cropH, 0, 0, size, size);
 
   const imgData = ctx.getImageData(0, 0, size, size).data;
   const totalPixels = size * size;
 
-  const hueBins = new Array(12).fill(0);
-  let hueWeightSum = 0;
-  let greenCnt = 0;
-  let yellowCnt = 0;
-  let brownCnt = 0;
-  let redCnt = 0;
-  let satSum = 0;
-  let valSum = 0;
-  let exgSum = 0;
+  // LỚP 1: Xây dựng mặt nạ thực vật thô
+  const isPlantMask = new Uint8Array(totalPixels);
+  const colorLabels = new Uint8Array(totalPixels); // 1: Xanh, 2: Vàng, 3: Nâu, 4: Đỏ/Cam
+  let hsvArr = [];
+  
+  for (let i = 0; i < totalPixels; i++) {
+    const r = imgData[i * 4];
+    const g = imgData[i * 4 + 1];
+    const b = imgData[i * 4 + 2];
+    const [h, s, v] = rgbToHsv(r, g, b);
+    hsvArr.push({h, s, v, r, g, b});
+    
+    // Tạm đánh nhãn thô toàn khung hình
+    if (h >= 62 && h <= 165 && s >= 0.18 && v >= 0.12) {
+      colorLabels[i] = 1; // Green
+      isPlantMask[i] = 1; // Rễ hạt giống (seed) liên thông
+    } else if (h >= 34 && h < 62 && s >= 0.22 && v >= 0.25) {
+      colorLabels[i] = 2; // Yellow
+    } else if (h >= 8 && h < 34 && s >= 0.22 && v >= 0.12 && v <= 0.68) {
+      colorLabels[i] = 3; // Brown
+    } else if ((h < 15 || h >= 335) && s >= 0.30 && v >= 0.20) {
+      colorLabels[i] = 4; // Red
+    }
+  }
 
-  // 2x2 quadrant green/red summary
-  const quadGreen = [0, 0, 0, 0];
-  const quadCount = [0, 0, 0, 0];
+  // LỚP 2: Giữ lại vùng lá liên thông (BFS) để loại nhiễu nền/da người
+  const connectedMask = new Uint8Array(totalPixels);
+  let queue = [];
+  // Bắt đầu BFS từ vùng giữa khung (nơi đặt lá)
+  const centerSize = 20;
+  const cx = size / 2, cy = size / 2;
+  for (let y = cy - centerSize; y <= cy + centerSize; y++) {
+    for (let x = cx - centerSize; x <= cx + centerSize; x++) {
+      if (y >= 0 && y < size && x >= 0 && x < size) {
+        let idx = y * size + x;
+        if (isPlantMask[idx] === 1) {
+          connectedMask[idx] = 1;
+          queue.push(idx);
+        }
+      }
+    }
+  }
+
+  let head = 0;
+  const dirs = [-1, 1, -size, size];
+  while (head < queue.length) {
+    let p = queue[head++];
+    for (let d of dirs) {
+      let np = p + d;
+      if (np >= 0 && np < totalPixels) {
+        // Hấp thụ cả đốm vàng/nâu nếu nằm sát/bên trong vùng xanh
+        if (connectedMask[np] === 0 && colorLabels[np] > 0) {
+          connectedMask[np] = 1;
+          queue.push(np);
+        }
+      }
+    }
+  }
+
+  // LỚP 3: Tính toán chỉ số bệnh TRÊN vùng lá đã tách (Connected Mask)
+  const hueBins = new Array(12).fill(0);
+  let hueWeightSum = 0, satSum = 0, valSum = 0, exgSum = 0;
+  let greenCnt = 0, yellowCnt = 0, brownCnt = 0, redCnt = 0;
   const lum = new Float32Array(totalPixels);
+  const quadGreen = [0, 0, 0, 0];
+  const quadCount = [1, 1, 1, 1];
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const idx = (y * size + x) * 4;
-      const r = imgData[idx];
-      const g = imgData[idx + 1];
-      const b = imgData[idx + 2];
-
-      const hsv = rgbToHsv(r, g, b);
-      const h = hsv[0];
-      const s = hsv[1];
-      const v = hsv[2];
-
-      lum[y * size + x] = v;
+      const i = y * size + x;
+      const {h, s, v, r, g, b} = hsvArr[i];
+      lum[i] = v;
       satSum += s;
       valSum += v;
-
-      // Excess Green index normalized
-      const exg = (2 * g - r - b) / 255;
-      exgSum += exg;
-
+      exgSum += (2 * g - r - b) / 255;
+      
       if (s > 0.14 && v > 0.12 && v < 0.96) {
         const bin = Math.min(11, Math.floor(h / 30));
         hueBins[bin] += s;
         hueWeightSum += s;
       }
-
+      
       const qIdx = (y >= size / 2 ? 2 : 0) + (x >= size / 2 ? 1 : 0);
       quadCount[qIdx]++;
 
-      if (h >= 62 && h <= 165 && s >= 0.18 && v >= 0.12) {
-        greenCnt++;
-        quadGreen[qIdx]++;
-      } else if (h >= 34 && h < 62 && s >= 0.22 && v >= 0.25) {
-        yellowCnt++;
-      } else if (h >= 8 && h < 34 && s >= 0.22 && v >= 0.12 && v <= 0.68) {
-        brownCnt++;
-      } else if ((h < 15 || h >= 335) && s >= 0.30 && v >= 0.20) {
-        redCnt++;
+      // Tính riêng vùng màu nếu nó thuộc cụm lá đã lọc
+      if (connectedMask[i] === 1) {
+        if (colorLabels[i] === 1) { greenCnt++; quadGreen[qIdx]++; }
+        else if (colorLabels[i] === 2) yellowCnt++;
+        else if (colorLabels[i] === 3) brownCnt++;
+      } else {
+        // Nền/Nhiễu chỉ tính màu hoa quả/đỏ nếu cần
+        if (colorLabels[i] === 4) redCnt++;
       }
     }
   }
-
+  
   let edgeSum = 0;
   for (let y = 0; y < size - 1; y++) {
     for (let x = 0; x < size - 1; x++) {
       const p = y * size + x;
-      const gx = Math.abs(lum[p + 1] - lum[p]);
-      const gy = Math.abs(lum[p + size] - lum[p]);
-      edgeSum += gx + gy;
+      edgeSum += Math.abs(lum[p + 1] - lum[p]) + Math.abs(lum[p + size] - lum[p]);
     }
   }
 
@@ -1931,6 +2097,7 @@ function readUrlParams() {
         ok: params.get('ok')
       };
     }
+    switchRole('htx');
     openTab('passport');
   } else if (params.get('tab') === 'camera') {
     openTab('camera');
@@ -1978,6 +2145,7 @@ async function initApp() {
   }
 
   readUrlParams();
+  fetchWeather();
 
   let alreadySeeded = false;
   try {
@@ -2015,10 +2183,12 @@ function switchRole(role) {
 
   if (role === 'farmer') {
     document.getElementById('farmerView').style.display = 'block';
+    if (camStream) stopCamera();
     renderFarmerDashboard();
   } else {
     document.getElementById('farmerView').style.display = 'none';
-    openTab('voice'); // Mở lại tab 1 của HTX
+    if (camStream) stopCamera();
+    openTab('voice');
   }
 }
 
@@ -2031,8 +2201,8 @@ async function quickLog(action, material) {
     date: todayISO(),
     action: action,
     material: material,
-    quantity: 1, // Mặc định 1 lần/công/gói để lưu nhanh
-    unit: 'lần',
+    quantity: (action === 'fertilizer_chemical' && material.includes('10kg')) ? 10 : 1,
+    unit: (action === 'fertilizer_chemical' && material.includes('10kg')) ? 'kg' : 'lần',
     areaCong: lotInfo.areaCong,
     areaType: lotInfo.areaType,
     variety: lotInfo.variety,
@@ -2098,8 +2268,14 @@ function renderFarmerDashboard() {
     const def = ACTION_DEFS[item.action] || ACTION_DEFS.other;
     const div = document.createElement('div');
     div.className = 'log-item';
-    div.innerHTML = `<div class="log-head"><span>${def.label}</span> <span class="log-date">${formatDateVN(item.date)}</span></div>
-                     <div class="log-detail">${item.material}</div>`;
+    const head = document.createElement('div');
+    head.className = 'log-head';
+    head.innerHTML = `<span>${def.label}</span> <span class="log-date">${formatDateVN(item.date)}</span>`;
+    const det = document.createElement('div');
+    det.className = 'log-detail';
+    det.textContent = item.material; // Prevent XSS
+    div.appendChild(head);
+    div.appendChild(det);
     list.appendChild(div);
   }
 }
