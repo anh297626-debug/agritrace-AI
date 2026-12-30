@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgriTrace AI V26 — Nhật ký Hội thoại AI, Camera đa cây, Sổ cái SHA-256 &amp; Hộ chiếu xanh</title>
+  <title>AgriTrace AI V27 — Nhật ký Hội thoại AI, Camera đa cây, Sổ cái SHA-256 &amp; Hộ chiếu xanh</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=27">
   <style>
     [hidden] { display: none !important; }
   </style>
@@ -47,7 +47,7 @@
   <!-- ================================================================
        MÀN HÌNH ĐĂNG NHẬP V20 (HTX / QR THẺ RUỘNG NÔNG DÂN)
        ================================================================ -->
-  <div id="loginScreen" class="login-screen" role="dialog" aria-modal="true" aria-label="Đăng nhập AgriTrace AI V26">
+  <div id="loginScreen" class="login-screen" role="dialog" aria-modal="true" aria-label="Đăng nhập AgriTrace AI V27">
     <div class="login-shell">
       <div class="login-brand">
         <div class="login-logo" aria-hidden="true">
@@ -152,7 +152,7 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1 class="brand-title">AgriTrace <span>AI V20</span></h1>
+          <h1 class="brand-title">AgriTrace <span>AI V27</span></h1>
           <p class="brand-sub">Bản V26 ĐBSCL: Bác sĩ Nông nghiệp Hoàn chỉnh</p>
         </div>
       </div>
@@ -332,7 +332,7 @@
             <h3 id="kioskVoiceTitle">Trợ lý AI Rảnh Tay (Chế độ Kiosk)</h3>
             <p id="kioskVoiceDesc"></p>
           </div>
-          <span class="badge badge-ok">V23 Master</span>
+          <span class="badge badge-ok">V27 Master</span>
         </div>
 
         <button type="button" id="btnConvMode" class="conv-main-btn" onclick="toggleConversationMode()">
@@ -356,7 +356,7 @@
 
         <div id="convLog" class="conv-log" aria-live="polite">
           <div class="conv-msg conv-msg-ai">
-            <strong>Trợ lý AI:</strong> Dạ cháu chào chú Tư! Cháu có thể giúp gì cho chú ạ?
+            <strong>Trợ lý AI:</strong> Xin chào! Cháu có thể giúp gì cho chú ạ?
           </div>
         </div>
       </div>
@@ -476,7 +476,7 @@
           </div>
           <div class="toolbar-right-links">
             <button type="button" class="btn btn-ghost btn-sm" onclick="openConvPanelFromHtx()">
-              💬 Trò chuyện AI V20
+              💬 Trò chuyện AI V27
             </button>
             <button type="button" class="btn btn-link" onclick="toggleManualForm()">
               Nhập thủ công
@@ -651,10 +651,7 @@
     <section id="camera" class="tab">
       <div class="section-header">
         <h2>Quét trực tiếp &amp; Phân biệt nhiều cây</h2>
-        <p class="subtitle">
-          Mở camera quay trực tiếp để phân tích màu lá và nhận diện nhiều loại cây bằng thuật toán đặc trưng
-          màu sắc/kết cấu (<strong>KNN chạy thẳng trên trình duyệt</strong>, không cần API key).
-        </p>
+        <p class="subtitle">Mở camera soi bề mặt lá để phân tích tỷ lệ màu sắc vùng lá và chuyển thẳng sang Trợ lý AI tư vấn cách xử lý.</p>
       </div>
 
       <div class="cam-workspace">
@@ -754,7 +751,7 @@
       </div>
 
       <!-- Khung dạy AI (Tùy chọn nâng cao - Không bắt buộc) -->
-      <details class="drawer-card">
+      <details class="drawer-card" hidden>
         <summary class="drawer-summary">
           <div class="drawer-summary-left">
             <span class="drawer-kicker">Tùy chọn nâng cao</span>
@@ -1117,7 +1114,7 @@
     })();
   </script>
 
-  <script src="script.js?v=20" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
+  <script src="script.js?v=27" onerror="window.__showBootError('Không tải được tệp script.js (lỗi 404 hoặc sai tên/thư mục). Hãy đảm bảo tệp tên đúng chữ thường script.js và nằm cùng thư mục với index.html.');"></script>
   <script>
     if (window.__pendingBootError) {
       window.__showBootError(window.__pendingBootError);
