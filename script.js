@@ -3039,7 +3039,7 @@ async function processConversationalIntent(rawText) {
     }
     if (voiceInput) voiceInput.value = text;
     speakReply(reply);
-    return; // Don't log this to the ledger, it's just a Q&A
+    return;
   } else if (parsed.action === 'inspection') {
     const insights = generateAgronomyReasoning(parsed);
     let reply = 'Dạ, cháu đã ghi nhận kiểm tra đồng ruộng. ';
@@ -3047,7 +3047,7 @@ async function processConversationalIntent(rawText) {
       reply += insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
     }
     if (voiceInput) voiceInput.value = text;
-    showParsedForm(parsed, 'Bóc tách từ hội thoại AI V20');
+    showParsedForm(parsed, 'Bóc tách từ hội thoại AI V21');
     speakReply(reply);
   } else if (parsed.action !== 'other') {
     if (localStorage.getItem(BACKUP_KEY)) {

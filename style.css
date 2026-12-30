@@ -2355,7 +2355,7 @@ button.nav-item {
 
 /* Added fixes for Login Screen */
 .login-screen {
-  align-items: flex-start; /* Prevent cut-off on small height */
+  align-items: flex-start;
   margin: 0;
   padding: 40px 20px;
 }
