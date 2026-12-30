@@ -1,0 +1,15 @@
+{
+  "name": "AgriTrace AI Pro",
+  "short_name": "AgriTrace",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#166534",
+  "theme_color": "#166534",
+  "icons": [
+    {
+      "src": "https://api.iconify.design/lucide:leaf.svg?color=%23166534",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

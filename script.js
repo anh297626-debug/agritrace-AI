@@ -510,7 +510,7 @@ async function seedSampleData() {
 
 function openTab(tabId) {
   document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(btn => {
+  document.querySelectorAll('.nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
   });
   const target = document.getElementById(tabId);
@@ -894,8 +894,12 @@ function showParsedForm(parsed, metaText) {
       warnBox.appendChild(p);
     });
     warnBox.hidden = false;
+    const btnSpeak = document.getElementById('btnSpeak');
+    if(btnSpeak) btnSpeak.hidden = false;
   } else {
     warnBox.hidden = true;
+    const btnSpeak = document.getElementById('btnSpeak');
+    if(btnSpeak) btnSpeak.hidden = true;
   }
 
   document.getElementById('parsedBox').hidden = false;
@@ -2031,6 +2035,22 @@ function renderTab3Passport(totals) {
   const displaySaved = round2(Math.max(0, displayTrad - displayActual));
   const displaySavedPct = displayTrad > 0 ? Math.round((displaySaved / displayTrad) * 100) : 0;
 
+  
+  // V15 B2C STORYTELLING LOGIC
+  const b2cView = document.getElementById('ppB2cView');
+  if (qrParamsFromUrl && b2cView) {
+    b2cView.hidden = false;
+    document.getElementById('b2cTitle').textContent = `Nông Sản Sạch: ${displayVar}`;
+    document.getElementById('b2cCo2Saved').textContent = formatNum(displaySaved) + ' kg';
+    
+    const hasAWD = ledger.some(x => x.action === 'water_awd' || x.action === 'irrigation_drip');
+    document.getElementById('b2cWaterSaved').textContent = hasAWD ? 'Có áp dụng' : 'Không';
+    
+    document.getElementById('b2cSafeDays').textContent = safety.className.includes('safety-ok') ? 'Đạt chuẩn' : 'Chờ xác minh';
+  } else if (b2cView) {
+    b2cView.hidden = true;
+  }
+
   document.getElementById('ppLotCode').textContent = displayLot;
   document.getElementById('ppVariety').textContent = displayVar;
   document.getElementById('ppArea').textContent = Number(displayM2).toLocaleString('vi-VN') + ' m²';
@@ -2242,10 +2262,12 @@ function switchRole(role) {
 
   if (role === 'farmer') {
     document.getElementById('farmerView').style.display = 'block';
+    const htxDash = document.getElementById('htxMasterDash'); if(htxDash) htxDash.style.display = 'none';
     if (camStream) stopCamera();
     renderFarmerDashboard();
   } else {
     document.getElementById('farmerView').style.display = 'none';
+    const htxDash = document.getElementById('htxMasterDash'); if(htxDash) htxDash.style.display = 'block';
     if (camStream) stopCamera();
     openTab('voice');
   }
@@ -2325,12 +2347,66 @@ function renderFarmerDashboard() {
       totalTrad += item.trad || 0;
     });
 
+    
+    // V15 ECONOMIC CALCULATIONS
+    let totalCost = 0;
+    let yieldPred = 750; // Base yield kg/cong
+    let costPerKgUre = 15000;
+    let costPerLitPest = 120000;
+    let costPerKgBio = 25000;
+
+    sorted.forEach(item => {
+      if (item.action === 'fertilizer_chemical') totalCost += item.quantity * costPerKgUre;
+      else if (item.action === 'pesticide_chemical') totalCost += item.quantity * costPerLitPest;
+      else if (item.action === 'fertilizer_organic') totalCost += item.quantity * costPerKgBio;
+      else if (item.action === 'pesticide_bio') totalCost += item.quantity * 80000;
+      else if (item.action === 'sowing') totalCost += item.quantity * 18000; // Seed cost
+      
+      // Yield impact
+      if (item.action === 'water_awd') yieldPred += 15; // AWD boosts yield slightly
+      if (item.action === 'fertilizer_organic') yieldPred += 10;
+    });
+
+    // Check if any major disease was recorded
+    const hasDisease = sorted.some(item => item.action === 'inspection' && item.warnings && item.warnings.some(w => w.includes('ĐÁNH GIÁ')));
+    if (hasDisease) yieldPred -= 50; // Disease penalty
+
+    const fmTotalCost = document.getElementById('fmTotalCost');
+    const fmYieldPred = document.getElementById('fmYieldPred');
+    const fmProfitNote = document.getElementById('fmProfitNote');
+    
+    if (fmTotalCost) fmTotalCost.textContent = (totalCost / Math.max(1, lotInfo.areaCong)).toLocaleString('vi-VN') + ' đ';
+    if (fmYieldPred) fmYieldPred.textContent = Math.max(0, yieldPred).toLocaleString('vi-VN') + ' kg/công';
+    
+    if (fmProfitNote && totalCost > 0) {
+       const costPerCong = totalCost / Math.max(1, lotInfo.areaCong);
+       const breakEvenPrice = costPerCong / yieldPred;
+       if (breakEvenPrice < 7000) {
+         fmProfitNote.innerHTML = `Giá lúa hòa vốn: <strong>${Math.round(breakEvenPrice).toLocaleString('vi-VN')} đ/kg</strong>. Rất an toàn với giá thị trường hiện tại!`;
+         fmProfitNote.style.background = '#dcfce7';
+         fmProfitNote.style.color = '#166534';
+       } else {
+         fmProfitNote.innerHTML = `Giá lúa hòa vốn: <strong>${Math.round(breakEvenPrice).toLocaleString('vi-VN')} đ/kg</strong>. Chi phí đang hơi cao, cần tối ưu vật tư.`;
+         fmProfitNote.style.background = '#fffbeb';
+         fmProfitNote.style.color = '#92400e';
+       }
+    }
+
     // Net-Zero calculation
     let savedCo2 = totalTrad - totalActual;
     if (savedCo2 < 0) savedCo2 = 0;
     let pct = (savedCo2 / Math.max(totalTrad, 1)) * 100;
     if (pct > 100) pct = 100;
     
+    
+    // Carbon Wallet V17 Update
+    if (document.getElementById('fmCarbonCredits')) {
+       const credits = savedCo2 / 1000; // 1 credit = 1 Ton CO2
+       const creditValueVND = credits * 5 * 25000; // 5 USD/ton, 25k VND/USD
+       document.getElementById('fmCarbonCredits').textContent = credits > 0 ? credits.toFixed(2) : "0";
+       document.getElementById('fmCarbonValue').textContent = Math.round(creditValueVND).toLocaleString('vi-VN') + ' VNĐ';
+    }
+
     if (fmNetZeroBar) fmNetZeroBar.style.width = pct + '%';
     if (fmNetZeroText) {
       if (savedCo2 > 0) {
@@ -2387,3 +2463,109 @@ renderAll = function() {
     renderFarmerDashboard();
   }
 };
+
+
+// ================= V16 ZERO-TECH FEATURES =================
+
+// 1. Trợ lý Ảo (Text to Speech)
+function speakAgronomyInsights() {
+  if (!('speechSynthesis' in window)) {
+    alert('Trình duyệt của bạn không hỗ trợ đọc giọng nói.');
+    return;
+  }
+  
+  const warnBox = document.getElementById('parseWarnings');
+  if (!warnBox || warnBox.hidden) return;
+  
+  const items = warnBox.querySelectorAll('.warning-item');
+  let textToSpeak = 'Báo cáo từ Trợ lý AI. ';
+  items.forEach(item => {
+    let cleanText = item.textContent.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|⚠️/gu, '').trim();
+    textToSpeak += cleanText + '. ';
+  });
+
+  window.speechSynthesis.cancel();
+  
+  const utterance = new SpeechSynthesisUtterance(textToSpeak);
+  utterance.lang = 'vi-VN';
+  utterance.rate = 1.0; 
+  utterance.pitch = 1.0;
+  
+  window.speechSynthesis.speak(utterance);
+  
+  const btn = document.getElementById('btnSpeak');
+  const originalText = btn.innerHTML;
+  btn.innerHTML = '🔊 Đang đọc... (Bấm để dừng)';
+  btn.onclick = () => {
+    window.speechSynthesis.cancel();
+    btn.innerHTML = originalText;
+    btn.onclick = speakAgronomyInsights;
+  };
+  
+  utterance.onend = () => {
+    btn.innerHTML = originalText;
+    btn.onclick = speakAgronomyInsights;
+  };
+}
+
+// 2. In Thẻ Ruộng (QR Card for Offline Farmers)
+function printQrCard() {
+  if (!currentPassportUrl) {
+    alert('Chưa có mã QR để in. Hãy ghi nhận ít nhất 1 nhật ký.');
+    return;
+  }
+  
+  let printArea = document.getElementById('printCardArea');
+  if (!printArea) {
+    printArea = document.createElement('div');
+    printArea.id = 'printCardArea';
+    document.body.appendChild(printArea);
+  }
+  
+  const lotCode = lotInfo.code || 'AG-ST25-2026';
+  const variety = lotInfo.variety || 'Lúa';
+  const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(currentPassportUrl);
+  
+  printArea.innerHTML = `
+    <div style="font-family: sans-serif; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:center;">
+      <h2 style="color:#166534; margin:0 0 10px 0; font-size:24px;">THẺ RUỘNG THÔNG MINH</h2>
+      <p style="font-size:16px; margin:0 0 5px 0;"><strong>Hợp tác xã Nông nghiệp An Giang</strong></p>
+      <div style="width:80%; border-top:2px dashed #166534; margin:15px 0;"></div>
+      
+      <p style="font-size:22px; font-weight:bold; margin:10px 0;">LÔ: ${lotCode}</p>
+      <p style="font-size:18px; margin:0 0 20px 0;">Giống: ${variety}</p>
+      
+      <img src="${qrSrc}" alt="QR Code" style="width:200px; height:200px; border:2px solid #ccc; padding:10px; border-radius:10px;" />
+      
+      <p style="font-size:14px; margin-top:25px; color:#555; text-align:center;">
+        Dành cho Cán bộ HTX: Quét mã này khi thăm đồng để báo cáo dịch hại cho hộ dân.
+      </p>
+    </div>
+  `;
+  
+  const img = printArea.querySelector('img');
+  img.onload = () => {
+    window.print();
+    setTimeout(() => {
+      if (printArea.parentNode) printArea.parentNode.removeChild(printArea);
+    }, 1000);
+  };
+}
+
+
+// Đa ngôn ngữ (Tiếng Việt / Khmer)
+let isKhmer = false;
+function toggleKhmer() {
+  isKhmer = !isKhmer;
+  const btn = document.getElementById('btnLangToggle');
+  if (isKhmer) {
+    btn.innerHTML = '🇰🇭 ភាសាខ្មែរ'; // Khmer
+    document.querySelector('.header h1').textContent = 'AgriTrace (កសិកម្ម)';
+    document.getElementById('voiceStatus').textContent = 'រួចរាល់សម្រាប់ការវិភាគ (Sẵn sàng phân tích)';
+    // ... change other basic keys
+  } else {
+    btn.innerHTML = '🇻🇳 Tiếng Việt';
+    document.querySelector('.header h1').textContent = 'AgriTrace AI V17';
+    document.getElementById('voiceStatus').textContent = 'Trợ lý AI sẵn sàng...';
+  }
+}

@@ -1826,3 +1826,143 @@ body[data-role="farmer"] .htx-only {
   .qa-icon { width: 36px; height: 36px; }
   .qa-icon svg { width: 18px; height: 18px; }
 }
+
+/* ========================================================================
+ * PRINT STYLES (Thẻ Ruộng Vật Lý)
+ * ======================================================================== */
+@media print {
+  body * { visibility: hidden; }
+  #printCardArea, #printCardArea * { visibility: visible; }
+  #printCardArea {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 10cm;
+    height: 15cm;
+    border: 2px dashed #166534;
+    padding: 20px;
+    background: #fff;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+}
+
+/* ========================================================================
+ * V17 MOBILE-FIRST & BOTTOM NAVIGATION
+ * ======================================================================== */
+:root {
+  --nav-height: 65px;
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.3);
+}
+
+body {
+  padding-bottom: calc(var(--nav-height) + 20px);
+  background: #f0fdf4; /* Light green tint */
+}
+
+/* Ẩn header điều hướng cũ */
+.nav-bar {
+  display: none !important;
+}
+
+/* Bottom Navigation Bar */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: var(--nav-height);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--glass-border);
+  box-shadow: 0 -4px 15px rgba(0,0,0,0.05);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  z-index: 1000;
+  padding-bottom: env(safe-area-inset-bottom); /* Cho iPhone tai thỏ */
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.7rem;
+  font-weight: 600;
+  width: 25%;
+  height: 100%;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.nav-item.active {
+  color: var(--brand-700);
+}
+
+.nav-item svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  transition: transform 0.2s ease;
+}
+
+.nav-item.active svg {
+  transform: translateY(-2px);
+  stroke-width: 2.5;
+}
+
+/* Glassmorphism Cards */
+.glass-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+/* Carbon Wallet */
+.carbon-wallet {
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: white;
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+}
+.carbon-wallet::after {
+  content: '🍃';
+  position: absolute;
+  right: -10px;
+  bottom: -20px;
+  font-size: 80px;
+  opacity: 0.15;
+}
+
+/* HTX Master Dashboard */
+.htx-master-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.htx-stat-box {
+  background: #fff;
+  border-radius: var(--radius-md);
+  padding: 12px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  border: 1px solid #e5e7eb;
+}
+.htx-stat-val { font-size: 1.4rem; font-weight: 800; color: var(--brand-700); }
+.htx-stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; }
