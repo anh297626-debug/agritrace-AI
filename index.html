@@ -171,7 +171,7 @@
             <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
             <line x1="12" y1="19" x2="12" y2="22"/>
           </svg>
-          <span><span class="nav-num">1. </span>Nhật ký AI</span>
+          <span><span class="nav-num">1. </span>Trợ lý Giọng nói</span>
         </button>
 
         <button type="button" class="nav-btn" data-tab="camera" onclick="openTab('camera')">
@@ -323,7 +323,7 @@
       <div id="farmerLogList"></div>
     </div>
 
-    <!-- Đã tách 4 tab ra khỏi .htx-only để Nông dân mở được Mắt AI, Sổ cái, Hộ chiếu -->
+    <!-- Đã tách 4 tab ra khỏi .htx-only để Nông dân mở được Mắt AI (Bắt bệnh), Sổ cái, Hộ chiếu -->
     <section id="voice" class="tab active">
       <!-- CHẾ ĐỘ TRÒ CHUYỆN AI RẢNH TAY & KIOSK (V19/V20) -->
       <div id="kioskVoiceUI" class="kiosk-voice-card" hidden>
@@ -332,7 +332,7 @@
             <h3 id="kioskVoiceTitle">Trợ lý AI Rảnh Tay (Chế độ Kiosk)</h3>
             <p id="kioskVoiceDesc"></p>
           </div>
-          <span class="badge badge-ok">V20 Live</span>
+          <span class="badge badge-ok">V23 Master</span>
         </div>
 
         <button type="button" id="btnConvMode" class="conv-main-btn" onclick="toggleConversationMode()">
@@ -356,7 +356,7 @@
 
         <div id="convLog" class="conv-log" aria-live="polite">
           <div class="conv-msg conv-msg-ai">
-            <strong>Trợ lý AI:</strong> Dạ cháu chào chú Tư! Chú bấm nút trò chuyện hoặc chọn câu mẫu để cháu ghi sổ cái SHA-256 và tư vấn thời tiết giúp chú nhé.
+            <strong>Trợ lý AI:</strong> Dạ cháu chào chú Tư! Cháu có thể giúp gì cho chú ạ?
           </div>
         </div>
       </div>
@@ -749,9 +749,7 @@
             Chỉ số quang học dùng để theo dõi nhanh sơ bộ; không thay thế chẩn đoán của cán bộ bảo vệ thực vật.
           </div>
 
-          <button type="button" id="btnUseDetected" class="btn btn-primary btn-full" onclick="applyDetectedCropToLog()" disabled>
-            Đưa cây này sang Nhật ký AI
-          </button>
+          <button type="button" class="btn btn-success btn-full" id="btnUseDetected" onclick="consultAIFromCamera()" style="margin-top: 15px; font-weight: bold; background: #15803d; border-color: #15803d;">👉 Hỏi Bác sĩ AI cách chữa bệnh này</button>
         </div>
       </div>
 
@@ -1145,7 +1143,7 @@
     </button>
     <button type="button" class="nav-item" data-tab="camera" onclick="openTab('camera')">
       <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-      <span>Mắt AI</span>
+      <span>Mắt AI (Bắt bệnh)</span>
     </button>
     <button type="button" class="nav-item" data-tab="hash" onclick="openTab('hash')">
       <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>

@@ -1492,18 +1492,29 @@ function analyzeOnce() {
   }
 
   const healthNote = document.getElementById('camHealthNote');
+  const crop = (typeof lotInfo !== 'undefined' && lotInfo.variety) ? lotInfo.variety.toLowerCase() : 'cây trồng';
+
   if (!s.isLeafDetected) {
     healthNote.className = 'health-note';
-    healthNote.textContent = 'Gợi ý: Đưa lá gần hơn vào chính giữa khung nét đứt, tránh dính đồ vật hoặc da người làm nhiễu nền.';
+    healthNote.textContent = 'Gợi ý: Đưa lá vào khung nét đứt để Bác sĩ AI chẩn đoán.';
   } else if (s.brownPct >= 8) {
     healthNote.className = 'health-note health-warn';
-    healthNote.textContent = '⚠️ Phát hiện đốm nâu/cháy chiếm ' + s.brownPct + '% vùng lá: nghi ngờ nấm bệnh — nên kiểm tra mặt dưới lá.';
+    if (crop.includes('xoài') || crop.includes('sầu riêng') || crop.includes('bưởi')) {
+      healthNote.textContent = `⚠️ Đốm cháy ${s.brownPct}%: Cảnh báo Thán thư/Nấm hồng. Gợi ý: Tỉa cành thông thoáng, xịt thuốc gốc Đồng (Copper).`;
+    } else {
+      healthNote.textContent = `⚠️ Đốm nâu/cháy ${s.brownPct}%: Cảnh báo Đạo ôn/Cháy bìa lá. Gợi ý: Ngưng rải Urê, xịt Hexaconazole/Azoxystrobin.`;
+    }
   } else if (s.yellowPct >= 12) {
     healthNote.className = 'health-note health-warn';
-    healthNote.textContent = '⚠️ Tỉ lệ màu vàng chiếm ' + s.yellowPct + '% vùng lá: có thể lá đang úa hoặc thiếu dinh dưỡng.';
+    if (crop.includes('khóm') || crop.includes('dứa')) {
+      healthNote.textContent = `⚠️ Vàng/Đỏ lá ${s.yellowPct}%: Dấu hiệu xì phèn hoặc rệp sáp rễ. Cần bón lót lân nung chảy.`;
+    } else {
+      healthNote.textContent = `⚠️ Vàng úa ${s.yellowPct}%: Dấu hiệu ngộ độc hữu cơ hoặc thiếu kẽm/magie. Rải vôi hạ phèn, xịt vi lượng.`;
+    }
   } else {
     healthNote.className = 'health-note health-ok';
-    healthNote.textContent = '✅ Sắc tố xanh tốt, chưa thấy dấu hiệu đốm bệnh rõ rệt trên bề mặt lá này.';
+    healthNote.textContent = '✅ Lá đang khỏe mạnh. Tiếp tục duy trì mực nước và phân bón hữu cơ.';
+  }
   }
 
   const predHero = document.getElementById('camTopPred');
@@ -3100,4 +3111,34 @@ async function processConversationalIntent(rawText) {
       speakReply('Cháu nghe chưa rõ vật tư hoặc công việc. Chú thử nói ví dụ: bón 25 kg phân hữu cơ hoặc rút nước AWD nhé.');
     }
   }
+}
+
+function consultAIFromCamera() {
+  const note = document.getElementById('camHealthNote').textContent || '';
+  if (note.includes('khỏe mạnh') || note.includes('Đưa lá vào khung')) {
+    alert('Cây đang khỏe hoặc chưa quét thấy bệnh.');
+    return;
+  }
+  
+  openTab('voice');
+  const crop = (typeof lotInfo !== 'undefined' && lotInfo.variety) ? lotInfo.variety : 'cây trồng';
+  const query = `Trị bệnh cho ${crop} dựa trên kết quả: ${note}`;
+  
+  const voiceInput = document.getElementById('voiceText');
+  if (voiceInput) voiceInput.value = query;
+  
+  const parsed = { action: 'consultation', material: query };
+  const insights = (typeof generateAgronomyReasoning === 'function') ? generateAgronomyReasoning(parsed) : [];
+  
+  let reply = 'Dạ, căn cứ vào hình ảnh camera mà chú vừa quét, ';
+  if (insights.length > 0) {
+    reply += insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
+  } else {
+    reply += note.replace('⚠️ ', '') + ' Chú nên ra đại lý nông dược mua thuốc đặc trị ngay nhé.';
+  }
+  
+  if (typeof appendConvMessage === 'function') {
+    appendConvMessage('user', `(Chụp từ Mắt AI): ${note}`);
+  }
+  if (typeof speakReply === 'function') speakReply(reply);
 }
