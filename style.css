@@ -413,6 +413,7 @@ h3 {
 }
 
 input[type="text"],
+input[type="password"],
 input[type="number"],
 input[type="date"],
 select,
@@ -2352,53 +2353,41 @@ button.nav-item {
   #loginScreen, #appContainer, .bottom-nav, .toast-undo { display: none !important; }
 }
 
-/* ===== V21: bảng màu kênh đồng + vàng lúa chín, hệ nút mới ===== */
-:root{--brand-950:#082f2c;--brand-900:#0e4a43;--brand-800:#116057;--brand-700:#17756a;--brand-100:#d5ece6;--brand-50:#ecf6f3;--brand-border:#b5d9d0;--bg-page:#f2f4ef;--text-primary:#15231f;--text-secondary:#33453f;--text-muted:#586a64;--gold:#f2b51d;--gold-deep:#a97a05;--line:#9fb0aa;--danger-solid:#b23b1e;--danger-text:#8c2c15;--radius-sm:10px;--focus-ring:0 0 0 3px rgba(23,117,106,.45)}
-body{font-family:"Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;background:var(--bg-page)}
-:focus-visible{outline:3px solid var(--brand-700);outline-offset:2px}
-.login-screen :focus-visible,.role-toggle-bar :focus-visible{outline-color:var(--gold)}
-input[type=text],input[type=password],input[type=number],input[type=date],select,textarea,.login-form input,.conv-text-fallback input{font-size:16px;min-height:46px;border:1.5px solid var(--line);border-radius:10px}
-#wLocation{width:auto}
-
-/* Nút: chính, phụ, giọng nói, nguy hiểm */
-.btn,.task-btn{min-height:48px;border-radius:10px;border-width:1.5px;font-weight:700;white-space:normal}
-.btn-sm{min-height:44px;font-size:.85rem}
-.btn-primary,.btn-success,.task-btn{background:var(--brand-900);border-color:var(--brand-900);color:#fff;box-shadow:0 3px 0 var(--brand-950)}
-.btn-primary:hover:not(:disabled),.btn-success:hover:not(:disabled),.task-btn:hover{background:var(--brand-800);border-color:var(--brand-800)}
-.btn-secondary,.btn-ghost{background:#fff;border-color:var(--line);color:var(--text-primary);box-shadow:0 3px 0 #c9d2ce}
-.btn-voice,.conv-main-btn,.bar-home-btn{background:var(--gold);border-color:var(--gold);color:#241a00;box-shadow:0 3px 0 var(--gold-deep)}
-.btn-voice:hover:not(:disabled),.bar-home-btn:hover{background:#ffc533;border-color:#ffc533}
-.btn-danger{background:#fff;border-color:var(--danger-solid);color:var(--danger-text);box-shadow:0 3px 0 #e9bfb4}
-.btn:active:not(:disabled),.task-btn:active,.qa-btn:active,.conv-main-btn:active{transform:translateY(2px);box-shadow:none}
-.btn-link{box-shadow:none}
-.conv-main-btn{min-height:64px;font-size:1.1rem}
-.conv-main-btn.is-live{background:var(--danger-solid);color:#fff;box-shadow:0 3px 0 #6d2010}
-.chip{min-height:40px;background:#fff;border:1.5px solid var(--line)}
-.bar-action-btn,.role-btn,.toast-undo-btn{min-height:40px}
-.bar-logout-btn{background:transparent;border-color:rgba(255,255,255,.45)}
-.role-toggle-bar{padding-top:calc(8px + env(safe-area-inset-top))}
-
-/* Màn hình nông dân */
-.farmer-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.fm-box{padding:12px 10px}.fm-val{font-size:1.2rem}.fm-label{color:#d5ece6}.fm-safe{color:#a8ead8}
-.carbon-wallet{background:var(--brand-800);box-shadow:none}.carbon-wallet::after{content:none}
-.quick-actions{margin-top:14px}
-.qa-btn{border:1.5px solid var(--line);border-radius:12px;box-shadow:0 3px 0 #c9d2ce;color:var(--text-primary);font-size:.9rem;min-height:64px}
-.qa-btn:hover{transform:none}
-.qa-icon{background:var(--brand-50);color:var(--brand-900)}
-.conv-msg-ai{background:var(--brand-50);border-color:var(--brand-border);color:var(--brand-950)}
-
-/* Đăng nhập */
-.login-screen{background:var(--brand-950);align-items:flex-start;padding-top:calc(20px + env(safe-area-inset-top))}
-.login-shell{margin:auto}
-.login-brand h1 span{color:var(--gold)}
-.login-tag,.login-tag-htx{background:var(--brand-50);color:var(--brand-900);text-transform:none;letter-spacing:0;font-size:.8rem}
-.login-card-farmer{border-top:6px solid var(--gold)}.login-card-htx{border-top:6px solid var(--brand-700)}
-
-/* Thanh dưới và thông báo */
-.bottom-nav{background:#fff;border-top:1px solid #cfd8d4;height:calc(var(--nav-height) + env(safe-area-inset-bottom))}
-.nav-item{width:calc(25% - 8px);height:56px;border-radius:12px;font-size:.78rem}
-.nav-item.active{background:var(--brand-100);color:var(--brand-950)}
-.nav-item.active svg{transform:none}
-.toast-undo{left:12px;right:12px;width:fit-content;margin:auto;transform:none;animation:none}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* Added fixes for Login Screen */
+.login-screen {
+  align-items: flex-start; /* Prevent cut-off on small height */
+  margin: 0;
+  padding: 40px 20px;
+}
+@media (min-height: 800px) {
+  .login-screen { align-items: center; padding: 20px; }
+}
+.login-shell { margin: auto; }
+.login-card { justify-content: space-between; height: 100%; gap: 8px; }
+.btn-htx {
+  background: #1e40af;
+  border-color: #1e40af;
+  color: #fff;
+}
+.btn-htx:hover { background: #1e3a8a; border-color: #1e3a8a; }
+.btn-full { margin-top: 0; }
+.qr-overlay-box {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 140px; height: 140px;
+  border: 2px dashed #86efac;
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgba(0,0,0,0.4);
+  pointer-events: none;
+}
+.pwd-wrap { position: relative; display: flex; align-items: center; }
+.pwd-wrap input { padding-right: 40px; }
+.pwd-toggle {
+  position: absolute;
+  right: 8px;
+  background: none; border: none; color: #64748b;
+  cursor: pointer; padding: 4px;
+}
+.pwd-toggle:hover { color: #1e40af; }
+.form-err-msg { font-size: 0.75rem; color: var(--danger-solid); margin-top: -3px; font-weight: 500; }

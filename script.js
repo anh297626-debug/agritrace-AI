@@ -525,7 +525,6 @@ function openTab(tabId) {
   });
   const target = document.getElementById(normalizedTab);
   if (target) target.classList.add('active');
-  window.scrollTo({ top: 0, behavior: 'instant' });
 
   // Ở chế độ Nông dân, chỉ hiện Dashboard #farmerView khi ở tab Nhật Ký ('voice')
   const farmerView = document.getElementById('farmerView');
@@ -681,9 +680,8 @@ function parseAgriText(rawText) {
 
   const isQuestionOrSymptom = /xử\s*lý|sử\s*lý|như\s*nào|thế\s*nào|làm\s*sao|cách\s*trị|bị\s*vàng|vàng\s*lá|thiếu\s*phân|bị\s*bệnh|sâu\s*bệnh|\?/.test(normalized);
   if (action === 'other' && isQuestionOrSymptom) {
-    action = 'inspection';
+    action = 'consultation';
     matchedRules++;
-    warnings.push('Ô này dùng để ghi nhật ký canh tác, không phải chatbot tư vấn. Đã tạm chuyển thành "Giám sát / Kiểm tra thực địa" để lưu ghi chú.');
   }
 
   let areaCong = lotInfo.areaCong;
@@ -2696,7 +2694,7 @@ function toggleKhmer() {
   const greeting = document.querySelector('.farmer-greeting');
   const kioskTitle = document.getElementById('kioskVoiceTitle');
 
-  const navLabelsVI = { voice: 'Nhật Ký', camera: 'Mắt AI', hash: 'Sổ Cái', passport: 'Hộ chiếu' };
+  const navLabelsVI = { voice: 'Nhật Ký', camera: 'Mắt AI', hash: 'Sổ Cái', passport: 'B2C / In QR' };
   const navLabelsKM = { voice: 'កំណត់ហេតុ', camera: 'កាមេរ៉ា AI', hash: 'សៀវភៅធំ', passport: 'កូដ QR' };
 
   if (isKhmer) {
@@ -2725,7 +2723,7 @@ function toggleKhmer() {
     if (btnLogout) btnLogout.textContent = 'Đổi tài khoản';
     if (txtHome) txtHome.textContent = 'Về trang chính';
     if (greeting) greeting.textContent = 'Chào buổi sáng, chú Tư!';
-    if (kioskTitle) kioskTitle.textContent = 'Nói để ghi nhật ký';
+    if (kioskTitle) kioskTitle.textContent = 'Trợ lý AI Rảnh Tay (Chế độ Kiosk)';
     document.querySelectorAll('.nav-item').forEach(el => {
       const span = el.querySelector('span');
       const tab = el.getAttribute('data-tab');
@@ -2741,10 +2739,25 @@ let loginScanTimer = null;
 function loginHtx() {
   const uEl = document.getElementById('htxUser');
   const pEl = document.getElementById('htxPass');
+  const errU = document.getElementById('htxErrUser');
+  const errP = document.getElementById('htxErrPass');
   const u = uEl ? uEl.value.trim() : '';
   const p = pEl ? pEl.value.trim() : '';
+  
+  if (errU) errU.hidden = true;
+  if (errP) errP.hidden = true;
 
-  if (u === 'admin' || (u && p)) {
+  if (!u) {
+    if (errU) errU.hidden = false;
+    return;
+  }
+  if (!p) {
+    if (errP) errP.hidden = false;
+    return;
+  }
+
+  // Strict check for demo
+  if (u === 'admin' && p === '123456') {
     const loginEl = document.getElementById('loginScreen');
     const appEl = document.getElementById('appContainer');
     if (loginEl) loginEl.style.display = 'none';
@@ -2752,7 +2765,8 @@ function loginHtx() {
     activateHtxMode();
     showToast('✅ Đăng nhập Quản trị HTX thành công.');
   } else {
-    showToast('⚠️ Vui lòng nhập tên đăng nhập HTX (mẫu: admin / 123456).');
+    if (errP) errP.hidden = false;
+    showToast('⚠️ Sai tên đăng nhập hoặc mật khẩu (demo: admin / 123456).');
   }
 }
 
@@ -2881,14 +2895,14 @@ function setConvButtonState(active) {
   if (!btn) return;
   if (active) {
     btn.innerHTML = '🛑 Tắt Trò Chuyện';
-    btn.classList.add('is-live');
+    btn.style.background = '#ef4444';
     if (status) status.hidden = false;
   } else {
     btn.innerHTML = `
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      Bấm để trò chuyện
+      Bật Chế độ Trò Chuyện Trực Tiếp (Rảnh tay)
     `;
-    btn.classList.remove('is-live');
+    btn.style.background = '#f59e0b';
     if (status) status.hidden = true;
   }
 }
@@ -3015,7 +3029,18 @@ async function processConversationalIntent(rawText) {
   const parsed = parseAgriText(text);
   const voiceInput = document.getElementById('voiceText');
 
-  if (parsed.action === 'inspection') {
+  if (parsed.action === 'consultation') {
+    const insights = generateAgronomyReasoning(parsed);
+    let reply = 'Dạ chú Tư, ';
+    if (insights.length > 0) {
+      reply += insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
+    } else {
+      reply += 'với tình trạng này, chú nên vạch gốc kiểm tra kỹ xem có đốm nấm hay rầy phấn trắng không, hoặc chụp ảnh lá qua mục Mắt AI để cháu phân tích chi tiết nhé.';
+    }
+    if (voiceInput) voiceInput.value = text;
+    speakReply(reply);
+    return; // Don't log this to the ledger, it's just a Q&A
+  } else if (parsed.action === 'inspection') {
     const insights = generateAgronomyReasoning(parsed);
     let reply = 'Dạ, cháu đã ghi nhận kiểm tra đồng ruộng. ';
     if (insights.length > 0) {
