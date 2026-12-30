@@ -121,11 +121,11 @@ const MATERIAL_PATTERNS = [
 ];
 
 let lotInfo = {
-  id: 'AG-ST25-2026',
-  variety: 'Lúa Đài Thơm 8',
-  areaCong: 9.7,
+  code: 'AG-ST25-2026',
+  variety: 'Lúa ST25',
+  areaCong: 2,
   areaType: 'large',
-  sowingDate: shiftDateISO(45) // Default: sown 45 days ago
+  sowingDate: shiftDateISO(45) // Mặc định: sạ cách đây 45 ngày
 };
 
 let ledger = [];
@@ -182,6 +182,15 @@ function shiftDateISO(daysAgo) {
 
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function populateCropSelect(selectId, includeCustom) {
@@ -404,13 +413,13 @@ function updateLotInfo() {
   const areaCong = Math.max(0.1, parseFloat(document.getElementById('lotArea').value) || 2);
   const areaType = document.getElementById('lotAreaType').value === 'small' ? 'small' : 'large';
 
-  lotInfo = { code: code, variety: variety, areaCong: round2(areaCong), areaType: areaType };
+  lotInfo = { code: code, variety: variety, areaCong: round2(areaCong), areaType: areaType, sowingDate: lotInfo.sowingDate || shiftDateISO(45) };
   saveStorage();
   renderAll();
 }
 
 async function seedSampleData() {
-  lotInfo = { code: 'AG-ST25-2026', variety: 'Lúa ST25', areaCong: 2, areaType: 'large' };
+  lotInfo = { code: 'AG-ST25-2026', variety: 'Lúa ST25', areaCong: 2, areaType: 'large', sowingDate: shiftDateISO(45) };
   loadLotInputs();
 
   const samples = [
@@ -509,14 +518,22 @@ async function seedSampleData() {
 }
 
 function openTab(tabId) {
+  const normalizedTab = tabId === 'ledger' ? 'hash' : tabId;
   document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
+  document.querySelectorAll('.nav-item, .nav-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-tab') === normalizedTab);
   });
-  const target = document.getElementById(tabId);
+  const target = document.getElementById(normalizedTab);
   if (target) target.classList.add('active');
 
-  if (tabId !== 'camera' && typeof stopCamera === 'function') {
+  // Ở chế độ Nông dân, chỉ hiện Dashboard #farmerView khi ở tab Nhật Ký ('voice')
+  const farmerView = document.getElementById('farmerView');
+  if (farmerView) {
+    const isFarmer = document.body.getAttribute('data-role') === 'farmer';
+    farmerView.style.display = (isFarmer && normalizedTab === 'voice') ? 'block' : 'none';
+  }
+
+  if (normalizedTab !== 'camera' && typeof stopCamera === 'function') {
     stopCamera();
   }
 }
@@ -845,18 +862,32 @@ function generateAgronomyReasoning(parsed) {
     }
   }
 
-  // Radar Broadcast Check
-  if (parsed.action === 'inspection' && parsed.material.includes('camera') && Math.random() > 0.5) {
-     updateHtxRadar(parsed.variety);
+  // Radar Broadcast Check (kích hoạt khi phát hiện dấu hiệu bệnh từ camera hoặc rủi ro thời tiết cao)
+  if (parsed.action === 'inspection' && (w.humidity > 80 || w.rainProbToday > 50 || (parsed.material || '').toLowerCase().includes('đốm') || (parsed.material || '').toLowerCase().includes('camera'))) {
+    updateHtxRadar(parsed.variety || lotInfo.variety);
   }
 
   return inferences.concat(parsed.warnings);
 }
 
-function updateHtxRadar(cropName) {
+function updateHtxRadar(cropName, isManualDemo = false) {
   const radar = document.getElementById('htxRadarList');
-  if (radar) {
-    radar.innerHTML = `<li>⚠️ <strong style="color:#b91c1c;">Cảnh báo nội bộ:</strong> Lô AG-ST25 của Chú Tư vừa ghi nhận dấu hiệu bất thường trên lá ${cropName}. Các hội viên lân cận cần chú ý thăm đồng.</li>`;
+  if (!radar) return;
+  const emptyItem = radar.querySelector('.radar-empty');
+  if (emptyItem) emptyItem.remove();
+
+  const safeLot = escapeHtml(lotInfo.code || 'AG-ST25-2026');
+  const safeCrop = escapeHtml(cropName || lotInfo.variety || 'Lúa ST25');
+  const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const li = document.createElement('li');
+  li.innerHTML = `⚠️ <strong style="color:#b91c1c;">[${nowStr}] Cảnh báo ${isManualDemo ? '(thử nghiệm)' : 'nội bộ'}:</strong> Lô <strong>${safeLot}</strong> vừa ghi nhận dấu hiệu bất thường trên lá <strong>${safeCrop}</strong>. Các hộ lân cận nên kiểm tra đồng ruộng.`;
+  radar.prepend(li);
+
+  while (radar.children.length > 5) {
+    radar.removeChild(radar.lastElementChild);
+  }
+  if (isManualDemo && typeof showToast === 'function') {
+    showToast('📡 Đã phát cảnh báo thử lên Radar HTX');
   }
 }
 
@@ -2035,17 +2066,36 @@ function renderTab3Passport(totals) {
   const displaySaved = round2(Math.max(0, displayTrad - displayActual));
   const displaySavedPct = displayTrad > 0 ? Math.round((displaySaved / displayTrad) * 100) : 0;
 
-  
-  // V15 B2C STORYTELLING LOGIC
+  const safety = document.getElementById('ppSafetyBadge');
+  const chemSprays = ledger.filter(x => x.action === 'pesticide_chemical').sort((a, b) => a.date.localeCompare(b.date));
+  const harvests = ledger.filter(x => x.action === 'harvest').sort((a, b) => a.date.localeCompare(b.date));
+
+  if (chemSprays.length === 0) {
+    safety.className = 'safety-box safety-ok';
+    safety.textContent = '✅ Không ghi nhận thuốc BVTV hóa học trong danh sách hiện tại.';
+  } else {
+    const lastSpray = new Date(chemSprays[chemSprays.length - 1].date + 'T00:00:00');
+    const refDate = harvests.length > 0
+      ? new Date(harvests[harvests.length - 1].date + 'T00:00:00')
+      : new Date();
+    const diffDays = Math.floor((refDate - lastSpray) / 86400000);
+    if (diffDays < 14) {
+      safety.className = 'safety-box safety-warn';
+      safety.textContent = '⚠️ Có ghi nhận thuốc BVTV hóa học gần đây (' + Math.max(0, diffDays) + ' ngày) — cần đối chiếu thời gian cách ly trên nhãn trước khi thu hoạch.';
+    } else {
+      safety.className = 'safety-box safety-ok';
+      safety.textContent = '✅ Lần phun thuốc BVTV gần nhất cách đây ' + diffDays + ' ngày (vui lòng đối chiếu nhãn thuốc thực tế).';
+    }
+  }
+
+  // V15/V20 B2C STORYTELLING LOGIC (chạy sau khi đã tính trạng thái safety)
   const b2cView = document.getElementById('ppB2cView');
   if (qrParamsFromUrl && b2cView) {
     b2cView.hidden = false;
     document.getElementById('b2cTitle').textContent = `Nông Sản Sạch: ${displayVar}`;
     document.getElementById('b2cCo2Saved').textContent = formatNum(displaySaved) + ' kg';
-    
     const hasAWD = ledger.some(x => x.action === 'water_awd' || x.action === 'irrigation_drip');
     document.getElementById('b2cWaterSaved').textContent = hasAWD ? 'Có áp dụng' : 'Không';
-    
     document.getElementById('b2cSafeDays').textContent = safety.className.includes('safety-ok') ? 'Đạt chuẩn' : 'Chờ xác minh';
   } else if (b2cView) {
     b2cView.hidden = true;
@@ -2067,28 +2117,6 @@ function renderTab3Passport(totals) {
   } else {
     badge.className = 'badge badge-bad';
     badge.textContent = 'Cảnh báo sửa dữ liệu';
-  }
-
-  const safety = document.getElementById('ppSafetyBadge');
-  const chemSprays = ledger.filter(x => x.action === 'pesticide_chemical').sort((a, b) => a.date.localeCompare(b.date));
-  const harvests = ledger.filter(x => x.action === 'harvest').sort((a, b) => a.date.localeCompare(b.date));
-
-  if (chemSprays.length === 0) {
-    safety.className = 'safety-box safety-ok';
-    safety.textContent = '✅ Không ghi nhận thuốc BVTV hóa học trong danh sách hiện tại.';
-  } else {
-    const lastSpray = new Date(chemSprays[chemSprays.length - 1].date + 'T00:00:00');
-    const refDate = harvests.length > 0
-      ? new Date(harvests[harvests.length - 1].date + 'T00:00:00')
-      : new Date();
-    const diffDays = Math.floor((refDate - lastSpray) / 86400000);
-    if (diffDays < 14) {
-      safety.className = 'safety-box safety-warn';
-      safety.textContent = '⚠️ Có ghi nhận thuốc BVTV hóa học gần đây (' + Math.max(0, diffDays) + ' ngày) — cần đối chiếu thời gian cách ly trên nhãn trước khi thu hoạch.';
-    } else {
-      safety.className = 'safety-box safety-ok';
-      safety.textContent = '✅ Lần phun thuốc BVTV gần nhất cách đây ' + diffDays + ' ngày (vui lòng đối chiếu nhãn thuốc thực tế).';
-    }
   }
 
   document.getElementById('ppCarbonActual').textContent = formatNum(displayActual) + ' kg CO₂e';
@@ -2163,6 +2191,9 @@ async function refreshVerificationAndUI() {
 
 function readUrlParams() {
   const params = new URLSearchParams(window.location.search);
+  const loginEl = document.getElementById('loginScreen');
+  const appEl = document.getElementById('appContainer');
+
   if (params.get('tab') === 'passport') {
     if (params.get('lot')) {
       qrParamsFromUrl = {
@@ -2176,10 +2207,20 @@ function readUrlParams() {
         ok: params.get('ok')
       };
     }
-    switchRole('htx');
+    // Người tiêu dùng quét mã QR -> bỏ qua màn hình đăng nhập, mở thẳng Hộ chiếu xanh B2C
+    if (loginEl) loginEl.style.display = 'none';
+    if (appEl) appEl.style.display = 'block';
+    activateHtxMode();
     openTab('passport');
   } else if (params.get('tab') === 'camera') {
+    if (loginEl) loginEl.style.display = 'none';
+    if (appEl) appEl.style.display = 'block';
+    activateHtxMode();
     openTab('camera');
+  } else {
+    // Mặc định mở màn hình đăng nhập V20
+    if (loginEl) loginEl.style.display = 'flex';
+    if (appEl) appEl.style.display = 'none';
   }
 }
 
@@ -2253,27 +2294,58 @@ if (document.readyState === 'loading') {
 }
 
 /* ========================================================================
- * EXTENSION: ROLE TOGGLE (NÔNG DÂN 1-CHẠM / HTX QUẢN TRỊ)
+ * EXTENSION V20: ROLE TOGGLE, TOAST, CARBON DASHBOARD, TTS, PRINT QR,
+ * KHMER I18N, LOGIN/KIOSK & CONVERSATIONAL AI RẢNH TAY
  * ======================================================================== */
-function switchRole(role) {
-  document.body.setAttribute('data-role', role);
-  document.getElementById('btnRoleFarmer').className = 'role-btn ' + (role === 'farmer' ? 'active' : '');
-  document.getElementById('btnRoleHtx').className = 'role-btn ' + (role === 'htx' ? 'active' : '');
+let currentRole = 'farmer';
+let toastTimer = null;
+let farmerUndoBackup = null;
 
-  if (role === 'farmer') {
-    document.getElementById('farmerView').style.display = 'block';
-    const htxDash = document.getElementById('htxMasterDash'); if(htxDash) htxDash.style.display = 'none';
-    if (camStream) stopCamera();
+function showToast(message, showUndo = false) {
+  const toast = document.getElementById('toastUndo');
+  const msgEl = document.getElementById('toastMsg');
+  if (!toast || !msgEl) return;
+  const undoBtn = toast.querySelector('.toast-undo-btn');
+  msgEl.textContent = message;
+  if (undoBtn) undoBtn.hidden = !showUndo;
+  toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, showUndo ? 6000 : 3500);
+}
+
+function switchRole(role) {
+  currentRole = role === 'htx' ? 'htx' : 'farmer';
+  document.body.setAttribute('data-role', currentRole);
+
+  const btnFarmer = document.getElementById('btnRoleFarmer');
+  const btnHtx = document.getElementById('btnRoleHtx');
+  if (btnFarmer) btnFarmer.className = 'role-btn ' + (currentRole === 'farmer' ? 'active' : '');
+  if (btnHtx) btnHtx.className = 'role-btn ' + (currentRole === 'htx' ? 'active' : '');
+
+  const advUI = document.getElementById('advancedVoiceUI');
+  const kioskUI = document.getElementById('kioskVoiceUI');
+  const htxDash = document.getElementById('htxMasterDash');
+  const homeBtn = document.getElementById('btnEmergencyHome');
+
+  if (camStream) stopCamera(true);
+
+  if (currentRole === 'farmer') {
+    if (advUI) advUI.style.display = 'none';
+    if (kioskUI) kioskUI.hidden = false;
+    if (htxDash) htxDash.style.display = 'none';
+    if (homeBtn) homeBtn.hidden = false;
+    openTab('voice');
     renderFarmerDashboard();
   } else {
-    document.getElementById('farmerView').style.display = 'none';
-    const htxDash = document.getElementById('htxMasterDash'); if(htxDash) htxDash.style.display = 'block';
-    if (camStream) stopCamera();
+    if (advUI) advUI.style.display = 'block';
+    if (kioskUI) kioskUI.hidden = true;
+    if (htxDash) htxDash.style.display = 'block';
+    if (homeBtn) homeBtn.hidden = true;
     openTab('voice');
   }
 }
-
-let farmerUndoBackup = null;
 
 async function quickLog(action, material) {
   farmerUndoBackup = JSON.stringify(ledger);
@@ -2296,13 +2368,9 @@ async function quickLog(action, material) {
     ledger.push(entry);
     saveStorage();
     await refreshVerificationAndUI();
-
-    const toast = document.getElementById('toastUndo');
-    document.getElementById('toastMsg').textContent = '✅ Đã lưu: ' + material;
-    toast.hidden = false;
-    setTimeout(() => { toast.hidden = true; }, 5000);
+    showToast('✅ Đã lưu: ' + material, true);
   } catch (err) {
-    alert(err.message);
+    showToast('❌ ' + err.message, false);
   }
 }
 
@@ -2311,28 +2379,52 @@ async function undoLastFarmerLog() {
   ledger = JSON.parse(farmerUndoBackup);
   saveStorage();
   await refreshVerificationAndUI();
-  document.getElementById('toastUndo').hidden = true;
+  const toast = document.getElementById('toastUndo');
+  if (toast) toast.hidden = true;
   farmerUndoBackup = null;
+  showToast('↩️ Đã hoàn tác bản ghi vừa thêm.', false);
 }
 
 function renderFarmerDashboard() {
+  const fmLotInfo = document.getElementById('farmerLotInfo');
+  if (fmLotInfo) {
+    const areaLabel = lotInfo.areaType === 'small' ? 'công nhỏ' : 'công lớn';
+    fmLotInfo.textContent = `Lô ${lotInfo.code || 'AG-ST25-2026'} • ${String(lotInfo.areaCong).replace('.', ',')} ${areaLabel} ${lotInfo.variety || 'Lúa ST25'}`;
+  }
+
   const fmActivityCount = document.getElementById('fmActivityCount');
   const fmSafeDays = document.getElementById('fmSafeDays');
   const fmCropAge = document.getElementById('fmCropAge');
   const fmNetZeroBar = document.getElementById('fmNetZeroBar');
   const fmNetZeroText = document.getElementById('fmNetZeroText');
+  const fmTotalCost = document.getElementById('fmTotalCost');
+  const fmYieldPred = document.getElementById('fmYieldPred');
+  const fmProfitNote = document.getElementById('fmProfitNote');
+  const fmCredits = document.getElementById('fmCarbonCredits');
+  const fmCreditVal = document.getElementById('fmCarbonValue');
   const logList = document.getElementById('farmerLogList');
+
+  if (!fmActivityCount || !fmSafeDays || !logList) return;
 
   if (ledger.length === 0) {
     fmActivityCount.textContent = '0';
     fmSafeDays.textContent = 'An toàn';
     fmSafeDays.className = 'fm-val fm-safe';
     if (fmCropAge) fmCropAge.textContent = '0';
+    if (fmTotalCost) fmTotalCost.textContent = '0 đ';
+    if (fmYieldPred) fmYieldPred.textContent = '0 kg/công';
+    if (fmProfitNote) {
+      fmProfitNote.textContent = 'Chưa có dữ liệu chi phí vật tư.';
+      fmProfitNote.style.background = '#f8fafc';
+      fmProfitNote.style.color = '#475569';
+    }
+    if (fmCredits) fmCredits.textContent = '0';
+    if (fmCreditVal) fmCreditVal.textContent = '0 VNĐ';
     logList.innerHTML = '<p class="note-muted" style="margin-top:0;">Chưa ghi nhận hoạt động nào.</p>';
     if (fmNetZeroBar) fmNetZeroBar.style.width = '0%';
     if (fmNetZeroText) fmNetZeroText.textContent = 'Đã giảm 0 kg CO₂e so với truyền thống.';
   } else {
-    fmActivityCount.textContent = ledger.length;
+    fmActivityCount.textContent = String(ledger.length);
 
     let lastChemDate = null;
     let totalActual = 0;
@@ -2341,76 +2433,76 @@ function renderFarmerDashboard() {
 
     sorted.forEach(item => {
       if (item.action === 'pesticide_chemical' && !lastChemDate) {
-        lastChemDate = new Date(item.date);
+        lastChemDate = new Date(item.date + 'T00:00:00');
       }
-      totalActual += item.co2e || 0;
-      totalTrad += item.trad || 0;
+      totalActual += Number(item.co2e) || 0;
+      // Đồng bộ đúng trường tradCo2e giống computeTotals()
+      totalTrad += Number(item.tradCo2e) || Number(item.co2e) || 0;
     });
 
-    
-    // V15 ECONOMIC CALCULATIONS
+    // V15/V20 Economic calculations (minh họa)
     let totalCost = 0;
-    let yieldPred = 750; // Base yield kg/cong
-    let costPerKgUre = 15000;
-    let costPerLitPest = 120000;
-    let costPerKgBio = 25000;
+    let yieldPred = 750; // kg/công nền
+    const costPerKgUre = 15000;
+    const costPerLitPest = 120000;
+    const costPerKgBio = 25000;
 
     sorted.forEach(item => {
-      if (item.action === 'fertilizer_chemical') totalCost += item.quantity * costPerKgUre;
-      else if (item.action === 'pesticide_chemical') totalCost += item.quantity * costPerLitPest;
-      else if (item.action === 'fertilizer_organic') totalCost += item.quantity * costPerKgBio;
-      else if (item.action === 'pesticide_bio') totalCost += item.quantity * 80000;
-      else if (item.action === 'sowing') totalCost += item.quantity * 18000; // Seed cost
-      
-      // Yield impact
-      if (item.action === 'water_awd') yieldPred += 15; // AWD boosts yield slightly
+      const qty = Number(item.quantity) || 0;
+      if (item.action === 'fertilizer_chemical') totalCost += qty * costPerKgUre;
+      else if (item.action === 'pesticide_chemical') totalCost += qty * costPerLitPest;
+      else if (item.action === 'fertilizer_organic') totalCost += qty * costPerKgBio;
+      else if (item.action === 'pesticide_bio') totalCost += qty * 80000;
+      else if (item.action === 'sowing') totalCost += qty * 18000;
+
+      if (item.action === 'water_awd') yieldPred += 15;
       if (item.action === 'fertilizer_organic') yieldPred += 10;
     });
 
-    // Check if any major disease was recorded
-    const hasDisease = sorted.some(item => item.action === 'inspection' && item.warnings && item.warnings.some(w => w.includes('ĐÁNH GIÁ')));
-    if (hasDisease) yieldPred -= 50; // Disease penalty
+    const hasDisease = sorted.some(item => item.action === 'inspection' && item.warnings && item.warnings.some(w => String(w).includes('ĐÁNH GIÁ')));
+    if (hasDisease) yieldPred -= 50;
+    yieldPred = Math.max(1, yieldPred);
 
-    const fmTotalCost = document.getElementById('fmTotalCost');
-    const fmYieldPred = document.getElementById('fmYieldPred');
-    const fmProfitNote = document.getElementById('fmProfitNote');
-    
-    if (fmTotalCost) fmTotalCost.textContent = (totalCost / Math.max(1, lotInfo.areaCong)).toLocaleString('vi-VN') + ' đ';
-    if (fmYieldPred) fmYieldPred.textContent = Math.max(0, yieldPred).toLocaleString('vi-VN') + ' kg/công';
-    
-    if (fmProfitNote && totalCost > 0) {
-       const costPerCong = totalCost / Math.max(1, lotInfo.areaCong);
-       const breakEvenPrice = costPerCong / yieldPred;
-       if (breakEvenPrice < 7000) {
-         fmProfitNote.innerHTML = `Giá lúa hòa vốn: <strong>${Math.round(breakEvenPrice).toLocaleString('vi-VN')} đ/kg</strong>. Rất an toàn với giá thị trường hiện tại!`;
-         fmProfitNote.style.background = '#dcfce7';
-         fmProfitNote.style.color = '#166534';
-       } else {
-         fmProfitNote.innerHTML = `Giá lúa hòa vốn: <strong>${Math.round(breakEvenPrice).toLocaleString('vi-VN')} đ/kg</strong>. Chi phí đang hơi cao, cần tối ưu vật tư.`;
-         fmProfitNote.style.background = '#fffbeb';
-         fmProfitNote.style.color = '#92400e';
-       }
+    const areaCong = Math.max(1, Number(lotInfo.areaCong) || 1);
+    const costPerCong = totalCost / areaCong;
+
+    if (fmTotalCost) fmTotalCost.textContent = Math.round(costPerCong).toLocaleString('vi-VN') + ' đ';
+    if (fmYieldPred) fmYieldPred.textContent = yieldPred.toLocaleString('vi-VN') + ' kg/công';
+
+    if (fmProfitNote) {
+      if (totalCost > 0) {
+        const breakEvenPrice = costPerCong / yieldPred;
+        if (breakEvenPrice < 7000) {
+          fmProfitNote.innerHTML = `Giá lúa hòa vốn: <strong>${Math.round(breakEvenPrice).toLocaleString('vi-VN')} đ/kg</strong>. Khá an toàn so với mặt bằng tham khảo!`;
+          fmProfitNote.style.background = '#dcfce7';
+          fmProfitNote.style.color = '#166534';
+        } else {
+          fmProfitNote.innerHTML = `Giá lúa hòa vốn: <strong>${Math.round(breakEvenPrice).toLocaleString('vi-VN')} đ/kg</strong>. Chi phí đang hơi cao, cần tối ưu vật tư.`;
+          fmProfitNote.style.background = '#fffbeb';
+          fmProfitNote.style.color = '#92400e';
+        }
+      } else {
+        fmProfitNote.textContent = 'Chưa phát sinh chi phí vật tư định giá.';
+        fmProfitNote.style.background = '#f8fafc';
+        fmProfitNote.style.color = '#475569';
+      }
     }
 
-    // Net-Zero calculation
-    let savedCo2 = totalTrad - totalActual;
-    if (savedCo2 < 0) savedCo2 = 0;
-    let pct = (savedCo2 / Math.max(totalTrad, 1)) * 100;
-    if (pct > 100) pct = 100;
-    
-    
-    // Carbon Wallet V17 Update
-    if (document.getElementById('fmCarbonCredits')) {
-       const credits = savedCo2 / 1000; // 1 credit = 1 Ton CO2
-       const creditValueVND = credits * 5 * 25000; // 5 USD/ton, 25k VND/USD
-       document.getElementById('fmCarbonCredits').textContent = credits > 0 ? credits.toFixed(2) : "0";
-       document.getElementById('fmCarbonValue').textContent = Math.round(creditValueVND).toLocaleString('vi-VN') + ' VNĐ';
+    // Net-Zero & Carbon Wallet
+    const savedCo2 = round2(Math.max(0, totalTrad - totalActual));
+    const pct = totalTrad > 0 ? Math.min(100, (savedCo2 / totalTrad) * 100) : 0;
+
+    if (fmCredits && fmCreditVal) {
+      const credits = savedCo2 / 1000; // 1 tín chỉ = 1 tấn CO2e
+      const creditValueVND = credits * 5 * 25000; // tạm tính 5 USD/tấn, 25.000 đ/USD
+      fmCredits.textContent = credits > 0 ? credits.toFixed(3) : '0';
+      fmCreditVal.textContent = Math.round(creditValueVND).toLocaleString('vi-VN') + ' VNĐ';
     }
 
-    if (fmNetZeroBar) fmNetZeroBar.style.width = pct + '%';
+    if (fmNetZeroBar) fmNetZeroBar.style.width = Math.round(pct) + '%';
     if (fmNetZeroText) {
       if (savedCo2 > 0) {
-        fmNetZeroText.innerHTML = `Tuyệt vời! Đã giảm <strong style="color:var(--brand-700);">${formatNum(savedCo2)} kg CO₂e</strong> so với canh tác cũ.`;
+        fmNetZeroText.innerHTML = `Tuyệt vời! Đã giảm <strong style="color:var(--brand-700);">${formatNum(savedCo2)} kg CO₂e</strong> (${Math.round(pct)}%) so với canh tác truyền thống.`;
       } else {
         fmNetZeroText.textContent = 'Đang theo dõi lượng CO₂e phát thải...';
       }
@@ -2437,7 +2529,14 @@ function renderFarmerDashboard() {
       div.className = 'log-item';
       const head = document.createElement('div');
       head.className = 'log-head';
-      head.innerHTML = `<span>${def.label}</span> <span class="log-date">${formatDateVN(item.date)}</span>`;
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = def.label;
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'log-date';
+      dateSpan.textContent = formatDateVN(item.date);
+      head.appendChild(titleSpan);
+      head.appendChild(dateSpan);
+
       const det = document.createElement('div');
       det.className = 'log-detail';
       det.textContent = item.material;
@@ -2446,16 +2545,20 @@ function renderFarmerDashboard() {
       logList.appendChild(div);
     });
   }
-  
-  // Crop Age computation
-  if (fmCropAge && lotInfo.sowingDate) {
-    const days = Math.floor((new Date() - new Date(lotInfo.sowingDate)) / 86400000);
-    fmCropAge.textContent = Math.max(0, days);
+
+  // Tuổi cây (sowingDate)
+  if (fmCropAge) {
+    if (lotInfo.sowingDate) {
+      const days = Math.floor((new Date() - new Date(lotInfo.sowingDate + 'T00:00:00')) / 86400000);
+      fmCropAge.textContent = String(Math.max(0, days));
+    } else {
+      fmCropAge.textContent = '45';
+    }
     fmCropAge.className = 'fm-val fm-safe';
   }
 }
 
-// Hook into existing renderAll
+// Hook vào renderAll để cập nhật Dashboard Nông dân mỗi khi dữ liệu thay đổi
 const originalRenderAll = renderAll;
 renderAll = function() {
   originalRenderAll();
@@ -2464,328 +2567,511 @@ renderAll = function() {
   }
 };
 
-
-// ================= V16 ZERO-TECH FEATURES =================
+// ================= V16/V20 ZERO-TECH FEATURES =================
 
 // 1. Trợ lý Ảo (Text to Speech)
 function speakAgronomyInsights() {
   if (!('speechSynthesis' in window)) {
-    alert('Trình duyệt của bạn không hỗ trợ đọc giọng nói.');
+    showToast('Trình duyệt của bạn không hỗ trợ đọc giọng nói.');
     return;
   }
-  
+
   const warnBox = document.getElementById('parseWarnings');
   if (!warnBox || warnBox.hidden) return;
-  
+
   const items = warnBox.querySelectorAll('.warning-item');
   let textToSpeak = 'Báo cáo từ Trợ lý AI. ';
   items.forEach(item => {
-    let cleanText = item.textContent.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|⚠️/gu, '').trim();
-    textToSpeak += cleanText + '. ';
+    const cleanText = item.textContent.replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
+    if (cleanText) textToSpeak += cleanText + '. ';
   });
 
   window.speechSynthesis.cancel();
-  
+
   const utterance = new SpeechSynthesisUtterance(textToSpeak);
   utterance.lang = 'vi-VN';
-  utterance.rate = 1.0; 
+  utterance.rate = 1.0;
   utterance.pitch = 1.0;
-  
-  window.speechSynthesis.speak(utterance);
-  
+
   const btn = document.getElementById('btnSpeak');
-  const originalText = btn.innerHTML;
-  btn.innerHTML = '🔊 Đang đọc... (Bấm để dừng)';
-  btn.onclick = () => {
-    window.speechSynthesis.cancel();
+  const originalText = btn ? btn.innerHTML : '';
+  const resetBtn = () => {
+    if (!btn) return;
     btn.innerHTML = originalText;
     btn.onclick = speakAgronomyInsights;
   };
-  
-  utterance.onend = () => {
-    btn.innerHTML = originalText;
-    btn.onclick = speakAgronomyInsights;
-  };
+
+  if (btn) {
+    btn.innerHTML = '🔊 Đang đọc... (Bấm để dừng)';
+    btn.onclick = () => {
+      window.speechSynthesis.cancel();
+      resetBtn();
+    };
+  }
+
+  utterance.onend = resetBtn;
+  utterance.onerror = resetBtn;
+  window.speechSynthesis.speak(utterance);
 }
 
-// 2. In Thẻ Ruộng (QR Card for Offline Farmers)
+// 2. In Thẻ Ruộng Mica (escape HTML + xử lý ảnh cache & fallback không bị treo)
 function printQrCard() {
   if (!currentPassportUrl) {
-    alert('Chưa có mã QR để in. Hãy ghi nhận ít nhất 1 nhật ký.');
+    showToast('Chưa có mã QR để in. Hãy ghi nhận ít nhất 1 nhật ký.');
     return;
   }
-  
+
   let printArea = document.getElementById('printCardArea');
   if (!printArea) {
     printArea = document.createElement('div');
     printArea.id = 'printCardArea';
     document.body.appendChild(printArea);
   }
-  
-  const lotCode = lotInfo.code || 'AG-ST25-2026';
-  const variety = lotInfo.variety || 'Lúa';
+
+  const safeLotCode = escapeHtml(lotInfo.code || 'AG-ST25-2026');
+  const safeVariety = escapeHtml(lotInfo.variety || 'Lúa ST25');
   const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(currentPassportUrl);
-  
+
   printArea.innerHTML = `
-    <div style="font-family: sans-serif; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:center;">
-      <h2 style="color:#166534; margin:0 0 10px 0; font-size:24px;">THẺ RUỘNG THÔNG MINH</h2>
-      <p style="font-size:16px; margin:0 0 5px 0;"><strong>Hợp tác xã Nông nghiệp An Giang</strong></p>
-      <div style="width:80%; border-top:2px dashed #166534; margin:15px 0;"></div>
-      
-      <p style="font-size:22px; font-weight:bold; margin:10px 0;">LÔ: ${lotCode}</p>
-      <p style="font-size:18px; margin:0 0 20px 0;">Giống: ${variety}</p>
-      
-      <img src="${qrSrc}" alt="QR Code" style="width:200px; height:200px; border:2px solid #ccc; padding:10px; border-radius:10px;" />
-      
-      <p style="font-size:14px; margin-top:25px; color:#555; text-align:center;">
-        Dành cho Cán bộ HTX: Quét mã này khi thăm đồng để báo cáo dịch hại cho hộ dân.
+    <div style="font-family: system-ui, sans-serif; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:center; padding:12px;">
+      <h2 style="color:#166534; margin:0 0 8px 0; font-size:22px;">THẺ RUỘNG THÔNG MINH</h2>
+      <p style="font-size:15px; margin:0 0 4px 0;"><strong>Hợp tác xã Nông nghiệp An Giang</strong></p>
+      <div style="width:82%; border-top:2px dashed #166534; margin:12px 0;"></div>
+
+      <p style="font-size:21px; font-weight:800; margin:8px 0;">LÔ: ${safeLotCode}</p>
+      <p style="font-size:17px; margin:0 0 16px 0;">Giống: ${safeVariety}</p>
+
+      <img id="printQrImgEl" src="${qrSrc}" alt="QR Code" style="width:200px; height:200px; border:2px solid #cbd5e1; padding:8px; border-radius:10px; background:#fff;" />
+
+      <p style="font-size:13px; margin-top:18px; color:#475569; text-align:center; line-height:1.45;">
+        Dành cho Cán bộ HTX &amp; Nông dân:<br>Quét mã này để mở Hộ chiếu xanh và báo cáo nhanh ngoài đồng.
       </p>
     </div>
   `;
-  
-  const img = printArea.querySelector('img');
-  img.onload = () => {
-    window.print();
+
+  let printed = false;
+  const cleanup = () => {
+    window.removeEventListener('afterprint', cleanup);
     setTimeout(() => {
-      if (printArea.parentNode) printArea.parentNode.removeChild(printArea);
-    }, 1000);
+      const area = document.getElementById('printCardArea');
+      if (area && area.parentNode) area.parentNode.removeChild(area);
+    }, 600);
   };
+  const triggerPrint = () => {
+    if (printed) return;
+    printed = true;
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 3000);
+  };
+
+  const img = printArea.querySelector('#printQrImgEl');
+  if (img && img.complete && img.naturalWidth > 0) {
+    triggerPrint();
+  } else if (img) {
+    img.onload = triggerPrint;
+    img.onerror = () => {
+      showToast('Không tải được ảnh QR (có thể ngoại tuyến). Sẽ mở bản in văn bản.');
+      triggerPrint();
+    };
+    setTimeout(triggerPrint, 2500);
+  } else {
+    triggerPrint();
+  }
 }
 
-
-// Đa ngôn ngữ (Tiếng Việt / Khmer)
+// 3. Đa ngôn ngữ (Tiếng Việt / Khmer) — sửa selector .brand-title & kiểm tra null đầy đủ
 let isKhmer = false;
 function toggleKhmer() {
   isKhmer = !isKhmer;
   const btn = document.getElementById('btnLangToggle');
+  const brandTitle = document.querySelector('.brand-title');
+  const voiceStatus = document.getElementById('voiceStatus');
+  const roleLabel = document.getElementById('roleLabelText');
+  const btnFarmer = document.getElementById('btnRoleFarmer');
+  const btnHtx = document.getElementById('btnRoleHtx');
+  const btnLogout = document.getElementById('btnLogout');
+  const txtHome = document.getElementById('txtEmergencyHome');
+  const greeting = document.querySelector('.farmer-greeting');
+  const kioskTitle = document.getElementById('kioskVoiceTitle');
+
+  const navLabelsVI = { voice: 'Nhật Ký', camera: 'Mắt AI', hash: 'Sổ Cái', passport: 'B2C / In QR' };
+  const navLabelsKM = { voice: 'កំណត់ហេតុ', camera: 'កាមេរ៉ា AI', hash: 'សៀវភៅធំ', passport: 'កូដ QR' };
+
   if (isKhmer) {
-    btn.innerHTML = '🇰🇭 ភាសាខ្មែរ'; // Khmer
-    document.querySelector('.header h1').textContent = 'AgriTrace (កសិកម្ម)';
-    document.getElementById('voiceStatus').textContent = 'រួចរាល់សម្រាប់ការវិភាគ (Sẵn sàng phân tích)';
-    // ... change other basic keys
+    if (btn) btn.textContent = '🇰🇭 ភាសាខ្មែរ';
+    if (brandTitle) brandTitle.innerHTML = 'AgriTrace <span>កសិកម្ម V20</span>';
+    if (voiceStatus) voiceStatus.textContent = 'រួចរាល់សម្រាប់ការវិភាគ (Sẵn sàng phân tích)';
+    if (roleLabel) roleLabel.textContent = 'តួនាទី៖';
+    if (btnFarmer) btnFarmer.textContent = 'កសិករ';
+    if (btnHtx) btnHtx.textContent = 'សហករណ៍';
+    if (btnLogout) btnLogout.textContent = 'ចេញ';
+    if (txtHome) txtHome.textContent = 'ទំព័រដើម';
+    if (greeting) greeting.textContent = 'អរុណសួស្តី ពូទឺ!';
+    if (kioskTitle) kioskTitle.textContent = 'ជំនួយការ AI និយាយផ្ទាល់ (Kiosk)';
+    document.querySelectorAll('.nav-item').forEach(el => {
+      const span = el.querySelector('span');
+      const tab = el.getAttribute('data-tab');
+      if (span && navLabelsKM[tab]) span.textContent = navLabelsKM[tab];
+    });
   } else {
-    btn.innerHTML = '🇻🇳 Tiếng Việt';
-    document.querySelector('.header h1').textContent = 'AgriTrace AI V17';
-    document.getElementById('voiceStatus').textContent = 'Trợ lý AI sẵn sàng...';
+    if (btn) btn.textContent = '🇻🇳 Tiếng Việt';
+    if (brandTitle) brandTitle.innerHTML = 'AgriTrace <span>AI V20</span>';
+    if (voiceStatus) voiceStatus.textContent = 'Trợ lý AI sẵn sàng...';
+    if (roleLabel) roleLabel.textContent = 'Góc nhìn:';
+    if (btnFarmer) btnFarmer.textContent = 'Nông dân';
+    if (btnHtx) btnHtx.textContent = 'Quản trị HTX';
+    if (btnLogout) btnLogout.textContent = 'Đổi tài khoản';
+    if (txtHome) txtHome.textContent = 'Về trang chính';
+    if (greeting) greeting.textContent = 'Chào buổi sáng, chú Tư!';
+    if (kioskTitle) kioskTitle.textContent = 'Trợ lý AI Rảnh Tay (Chế độ Kiosk)';
+    document.querySelectorAll('.nav-item').forEach(el => {
+      const span = el.querySelector('span');
+      const tab = el.getAttribute('data-tab');
+      if (span && navLabelsVI[tab]) span.textContent = navLabelsVI[tab];
+    });
   }
 }
 
-
-// ================= V18 LOGIN & KIOSK MODE =================
-let currentRole = 'none';
+// ================= V18/V20 LOGIN, LOGOUT & KIOSK MODE =================
+let loginStream = null;
+let loginScanTimer = null;
 
 function loginHtx() {
-    const u = document.getElementById('htxUser').value;
-    const p = document.getElementById('htxPass').value;
-    if (u === 'admin' || (u && p)) { // Mock login
-        document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('appContainer').style.display = 'block';
-        activateHtxMode();
-    } else {
-        alert('Vui lòng nhập tên đăng nhập HTX.');
-    }
+  const uEl = document.getElementById('htxUser');
+  const pEl = document.getElementById('htxPass');
+  const u = uEl ? uEl.value.trim() : '';
+  const p = pEl ? pEl.value.trim() : '';
+
+  if (u === 'admin' || (u && p)) {
+    const loginEl = document.getElementById('loginScreen');
+    const appEl = document.getElementById('appContainer');
+    if (loginEl) loginEl.style.display = 'none';
+    if (appEl) appEl.style.display = 'block';
+    activateHtxMode();
+    showToast('✅ Đăng nhập Quản trị HTX thành công.');
+  } else {
+    showToast('⚠️ Vui lòng nhập tên đăng nhập HTX (mẫu: admin / 123456).');
+  }
 }
 
-let loginStream = null;
+function demoQrLoginSuccess() {
+  cancelQrLogin();
+  const loginEl = document.getElementById('loginScreen');
+  const appEl = document.getElementById('appContainer');
+  if (loginEl) loginEl.style.display = 'none';
+  if (appEl) appEl.style.display = 'block';
+  activateFarmerKioskMode();
+}
+
 async function startQrLogin() {
-    const wrap = document.getElementById('loginCamWrap');
-    wrap.hidden = false;
-    try {
-        loginStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        document.getElementById('loginVideo').srcObject = loginStream;
-        
-        // Mocking QR scan success after 2 seconds for demo
-        setTimeout(() => {
-            if(!wrap.hidden) {
-                cancelQrLogin();
-                document.getElementById('loginScreen').style.display = 'none';
-                document.getElementById('appContainer').style.display = 'block';
-                activateFarmerKioskMode();
-            }
-        }, 2500);
-        
-    } catch(err) {
-        alert('Không mở được camera: ' + err.message);
-        wrap.hidden = true;
-    }
+  const wrap = document.getElementById('loginCamWrap');
+  const video = document.getElementById('loginVideo');
+  if (!wrap || !video) return;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('Thiết bị chưa có camera — bạn có thể bấm "Vào nhanh Demo Nông dân".');
+    return;
+  }
+
+  wrap.hidden = false;
+  try {
+    loginStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = loginStream;
+    if (loginScanTimer) clearTimeout(loginScanTimer);
+    loginScanTimer = setTimeout(() => {
+      if (!wrap.hidden) {
+        demoQrLoginSuccess();
+      }
+    }, 2500);
+  } catch (err) {
+    showToast('Không mở được camera: ' + err.message + ' — hãy dùng nút Vào nhanh Demo.');
+    wrap.hidden = true;
+  }
 }
 
 function cancelQrLogin() {
-    document.getElementById('loginCamWrap').hidden = true;
-    if(loginStream) {
-        loginStream.getTracks().forEach(t => t.stop());
-        loginStream = null;
-    }
+  if (loginScanTimer) {
+    clearTimeout(loginScanTimer);
+    loginScanTimer = null;
+  }
+  const wrap = document.getElementById('loginCamWrap');
+  if (wrap) wrap.hidden = true;
+  if (loginStream) {
+    loginStream.getTracks().forEach(t => t.stop());
+    loginStream = null;
+  }
 }
 
 function activateHtxMode() {
-    currentRole = 'htx';
-    switchRole('htx');
-    document.getElementById('advancedVoiceUI').style.display = 'block';
-    document.getElementById('kioskVoiceUI').hidden = true;
-    document.getElementById('btnEmergencyHome').hidden = true;
-    document.querySelector('.bottom-nav').style.display = 'flex';
+  switchRole('htx');
 }
 
 function activateFarmerKioskMode() {
-    currentRole = 'farmer';
-    switchRole('farmer');
-    // Hide complex UI
-    document.getElementById('advancedVoiceUI').style.display = 'none';
-    document.getElementById('kioskVoiceUI').hidden = false;
-    
-    // Hide bottom nav for absolute simplicity, rely on Kiosk UI
-    // Wait, let's keep bottom nav but hide complex settings
-    document.querySelector('.bottom-nav').style.display = 'flex';
-    
-    // Show emergency home
-    document.getElementById('btnEmergencyHome').hidden = false;
-    
-    alert('Đăng nhập Nông dân thành công! Giao diện Tối giản đã kích hoạt.');
+  switchRole('farmer');
+  showToast('🌱 Chào chú Tư! Chế độ Kiosk & Trò chuyện AI rảnh tay đã bật.');
+}
+
+function logoutApp() {
+  if (isConvMode) toggleConversationMode();
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (typeof stopCamera === 'function') stopCamera(true);
+  cancelQrLogin();
+
+  const appEl = document.getElementById('appContainer');
+  const loginEl = document.getElementById('loginScreen');
+  if (appEl) appEl.style.display = 'none';
+  if (loginEl) loginEl.style.display = 'flex';
 }
 
 function forceHome() {
-    // Stop camera if running
-    stopCamera();
-    openTab('voice'); // Return to first tab
+  if (typeof stopCamera === 'function') stopCamera(true);
+  openTab('voice');
 }
 
-// Auto-TTS modification
+function openConvPanelFromHtx() {
+  const kioskUI = document.getElementById('kioskVoiceUI');
+  if (kioskUI) {
+    kioskUI.hidden = !kioskUI.hidden;
+    if (!kioskUI.hidden) {
+      kioskUI.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+}
+
+// Auto-TTS modification (ĐÃ SỬA ReferenceError: khai báo warnBox trước khi kiểm tra)
 const origShowParsedForm = showParsedForm;
 showParsedForm = function(parsed, metaText) {
-    origShowParsedForm(parsed, metaText);
-    
-    // V18 Auto-TTS for farmers
-    if (currentRole === 'farmer') {
-        const btnSpeak = document.getElementById('btnSpeak');
-        if (btnSpeak && !warnBox.hidden) {
-            // Auto play voice!
-            setTimeout(() => {
-                speakAgronomyInsights();
-            }, 500);
-        }
+  origShowParsedForm(parsed, metaText);
+
+  if (currentRole === 'farmer' && !isConvMode) {
+    const btnSpeak = document.getElementById('btnSpeak');
+    const warnBox = document.getElementById('parseWarnings');
+    if (btnSpeak && warnBox && !warnBox.hidden) {
+      setTimeout(() => {
+        if (!isConvMode) speakAgronomyInsights();
+      }, 500);
     }
+  }
 };
 
-
-// ================= V19 CONVERSATIONAL AI MODE =================
+// ================= V19/V20 CONVERSATIONAL AI MODE =================
 let isConvMode = false;
 let convRecognition = null;
 
+function appendConvMessage(role, text) {
+  const log = document.getElementById('convLog');
+  if (!log) return;
+  const bubble = document.createElement('div');
+  bubble.className = 'conv-msg ' + (role === 'user' ? 'conv-msg-user' : 'conv-msg-ai');
+  const label = document.createElement('strong');
+  label.textContent = role === 'user' ? 'Chú Tư: ' : 'Trợ lý AI: ';
+  const body = document.createElement('span');
+  body.textContent = text;
+  bubble.appendChild(label);
+  bubble.appendChild(body);
+  log.appendChild(bubble);
+  log.scrollTop = log.scrollHeight;
+}
+
+function setConvButtonState(active) {
+  const btn = document.getElementById('btnConvMode');
+  const status = document.getElementById('convStatus');
+  if (!btn) return;
+  if (active) {
+    btn.innerHTML = '🛑 Tắt Trò Chuyện';
+    btn.style.background = '#ef4444';
+    if (status) status.hidden = false;
+  } else {
+    btn.innerHTML = `
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Bật Chế độ Trò Chuyện Trực Tiếp (Rảnh tay)
+    `;
+    btn.style.background = '#f59e0b';
+    if (status) status.hidden = true;
+  }
+}
+
 function toggleConversationMode() {
-    isConvMode = !isConvMode;
-    const btn = document.getElementById('btnConvMode');
-    const status = document.getElementById('convStatus');
-    
-    if (isConvMode) {
-        btn.innerHTML = '🛑 Tắt Trò Chuyện';
-        btn.style.background = '#ef4444';
-        status.hidden = false;
-        startContinuousListening();
-    } else {
-        btn.innerHTML = `
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            Bật Chế độ Trò Chuyện Trực Tiếp (Rảnh tay)
-        `;
-        btn.style.background = '#f59e0b';
-        status.hidden = true;
-        if (convRecognition) {
-            convRecognition.stop();
-        }
+  isConvMode = !isConvMode;
+  if (isConvMode) {
+    setConvButtonState(true);
+    startContinuousListening();
+  } else {
+    setConvButtonState(false);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (convRecognition) {
+      try { convRecognition.stop(); } catch (err) {}
     }
+  }
 }
 
 function startContinuousListening() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-        alert('Trình duyệt không hỗ trợ nhận diện giọng nói liên tục.');
-        toggleConversationMode();
-        return;
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const status = document.getElementById('convStatus');
+  if (!SpeechRec) {
+    isConvMode = false;
+    setConvButtonState(false);
+    showToast('Trình duyệt không hỗ trợ micro liên tục — bạn hãy gõ hoặc bấm câu mẫu bên dưới nhé.');
+    return;
+  }
+
+  convRecognition = new SpeechRec();
+  convRecognition.lang = 'vi-VN';
+  convRecognition.continuous = false;
+  convRecognition.interimResults = false;
+
+  convRecognition.onstart = () => {
+    if (status) status.textContent = '🎤 Máy đang nghe chú Tư nói...';
+  };
+
+  convRecognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    if (status) status.textContent = '🧠 AI đang xử lý: "' + text + '"';
+    processConversationalIntent(text);
+  };
+
+  convRecognition.onerror = (e) => {
+    const fatalErrors = ['not-allowed', 'service-not-allowed', 'audio-capture'];
+    if (fatalErrors.includes(e.error)) {
+      isConvMode = false;
+      setConvButtonState(false);
+      showToast('⚠️ Chưa có quyền micro (' + e.error + '). Hãy cấp quyền hoặc gõ/chọn câu mẫu để thử hội thoại.');
+      return;
     }
-    
-    convRecognition = new SpeechRec();
-    convRecognition.lang = 'vi-VN';
-    convRecognition.continuous = false; 
-    convRecognition.interimResults = false;
-    
-    convRecognition.onstart = () => {
-        document.getElementById('convStatus').textContent = '🎤 Máy đang nghe chú Tư nói...';
-    };
-    
-    convRecognition.onresult = (e) => {
-        const text = e.results[0][0].transcript;
-        document.getElementById('convStatus').textContent = '🧠 AI đang suy nghĩ: "' + text + '"';
-        processConversationalIntent(text);
-    };
-    
-    convRecognition.onerror = (e) => {
-        if (e.error !== 'no-speech' && isConvMode) {
-            document.getElementById('convStatus').textContent = 'Lỗi nghe: ' + e.error;
-            setTimeout(() => { if (isConvMode) convRecognition.start(); }, 1000);
+    if (e.error !== 'no-speech' && e.error !== 'aborted' && isConvMode) {
+      if (status) status.textContent = 'Lỗi nghe: ' + e.error + ' (đang thử lại...)';
+      setTimeout(() => {
+        if (isConvMode && convRecognition && (!('speechSynthesis' in window) || !window.speechSynthesis.speaking)) {
+          try { convRecognition.start(); } catch (err) {}
         }
-    };
-    
-    convRecognition.onend = () => {
-        if (isConvMode && !window.speechSynthesis.speaking) {
-            try { convRecognition.start(); } catch(err){}
+      }, 1200);
+    }
+  };
+
+  convRecognition.onend = () => {
+    if (isConvMode && (!('speechSynthesis' in window) || !window.speechSynthesis.speaking)) {
+      setTimeout(() => {
+        if (isConvMode && convRecognition) {
+          try { convRecognition.start(); } catch (err) {}
         }
-    };
-    
-    try { convRecognition.start(); } catch(err){}
+      }, 300);
+    }
+  };
+
+  try { convRecognition.start(); } catch (err) {}
 }
 
 function speakReply(text, callback) {
-    if (!('speechSynthesis' in window)) {
-        if (callback) callback();
-        return;
+  appendConvMessage('ai', text);
+  const status = document.getElementById('convStatus');
+
+  if (!('speechSynthesis' in window)) {
+    if (callback) callback();
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'vi-VN';
+  utterance.rate = 1.0;
+
+  if (status && isConvMode) status.textContent = '🔊 AI đang trả lời...';
+
+  const done = () => {
+    if (isConvMode) {
+      if (status) status.textContent = '🎤 Máy đang nghe...';
+      if (convRecognition) {
+        try { convRecognition.start(); } catch (e) {}
+      }
     }
-    
-    window.speechSynthesis.cancel(); 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'vi-VN';
-    utterance.rate = 1.0;
-    
-    document.getElementById('convStatus').textContent = '🔊 AI đang trả lời...';
-    
-    utterance.onend = () => {
-        if (isConvMode) {
-            document.getElementById('convStatus').textContent = '🎤 Máy đang nghe...';
-            if (convRecognition) {
-                try { convRecognition.start(); } catch(e){}
-            }
-        }
-        if (callback) callback();
-    };
-    
-    window.speechSynthesis.speak(utterance);
+    if (callback) callback();
+  };
+
+  utterance.onend = done;
+  utterance.onerror = done;
+  window.speechSynthesis.speak(utterance);
 }
 
-function processConversationalIntent(rawText) {
-    const parsed = parseAgriText(rawText);
-    
-    if (parsed.action === 'inspection') {
-        const insights = generateAgronomyReasoning(parsed);
-        let reply = "Dạ, hệ thống đã ghi nhận tình hình. ";
-        if (insights.length > 0) {
-            reply += insights[0].replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|⚠️/gu, '');
-        }
-        speakReply(reply);
-        
-        document.getElementById('voiceText').value = rawText;
-        showParsedForm(parsed, 'Bóc tách từ hội thoại');
-    } 
-    else if (parsed.action !== 'other') {
-        let reply = `Dạ, cháu đã lưu việc ${parsed.material} với số lượng ${parsed.quantity} ${parsed.unit}. Chú có cần cháu ghi chú thêm gì không ạ?`;
-        speakReply(reply);
-        
-        document.getElementById('voiceText').value = rawText;
-        showParsedForm(parsed, 'Bóc tách từ hội thoại');
+function sendConvSample(text) {
+  processConversationalIntent(text);
+}
+
+function submitConvText() {
+  const input = document.getElementById('convTextInput');
+  if (!input) return;
+  const val = input.value.trim();
+  if (!val) return;
+  input.value = '';
+  processConversationalIntent(val);
+}
+
+async function processConversationalIntent(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return;
+
+  appendConvMessage('user', text);
+  const parsed = parseAgriText(text);
+  const voiceInput = document.getElementById('voiceText');
+
+  if (parsed.action === 'inspection') {
+    const insights = generateAgronomyReasoning(parsed);
+    let reply = 'Dạ, cháu đã ghi nhận kiểm tra đồng ruộng. ';
+    if (insights.length > 0) {
+      reply += insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
     }
-    else {
-        if (rawText.toLowerCase().includes('chào') || rawText.toLowerCase().includes('khoẻ')) {
-            speakReply("Dạ cháu chào chú Tư. Hôm nay ruộng lúa nhà mình thế nào rồi ạ?");
-        } else {
-            speakReply("Cháu nghe chưa rõ vật tư hoặc công việc. Chú đọc lại giúp cháu nhé.");
-        }
+    if (voiceInput) voiceInput.value = text;
+    showParsedForm(parsed, 'Bóc tách từ hội thoại AI V20');
+    speakReply(reply);
+  } else if (parsed.action !== 'other') {
+    if (localStorage.getItem(BACKUP_KEY)) {
+      if (voiceInput) voiceInput.value = text;
+      showParsedForm(parsed, 'Chờ xác nhận (đang bật chế độ test sửa lén)');
+      speakReply(`Dạ, cháu đã bóc tách việc ${parsed.material} (${parsed.quantity} ${parsed.unit}), nhưng chuỗi đang ở chế độ kiểm thử sửa lén nên chú kiểm tra và bấm lưu thủ công giúp cháu nhé.`);
+      return;
     }
+
+    try {
+      farmerUndoBackup = JSON.stringify(ledger);
+      const prevHash = ledger.length > 0 ? ledger[ledger.length - 1].hash : GENESIS_HASH;
+      const fields = {
+        date: parsed.date || todayISO(),
+        action: parsed.action,
+        material: parsed.material,
+        quantity: round2(Number(parsed.quantity) || 1),
+        unit: parsed.unit || 'lần',
+        areaCong: round2(Number(parsed.areaCong) || lotInfo.areaCong || 2),
+        areaType: parsed.areaType === 'small' ? 'small' : 'large',
+        variety: parsed.variety || lotInfo.variety || 'Lúa ST25',
+        rawText: text
+      };
+      const entry = await createSignedEntry(fields, prevHash, ledger.length);
+      ledger.push(entry);
+      saveStorage();
+      await refreshVerificationAndUI();
+
+      if (voiceInput) voiceInput.value = text;
+      showParsedForm(parsed, 'Đã tự động lưu sổ cái SHA-256 #' + ledger.length + ' (' + shortHash(entry.hash) + ')');
+      showToast('✅ Đã lưu từ hội thoại: ' + fields.material, true);
+
+      const reply = `Dạ, cháu đã lưu vào sổ cái khối số ${ledger.length}: việc ${fields.material}, số lượng ${fields.quantity} ${fields.unit}. Nếu cần sửa hoặc xóa, chú bấm Hoàn tác ngay bên dưới nhé!`;
+      speakReply(reply);
+    } catch (err) {
+      speakReply('Cháu gặp lỗi khi lưu sổ cái: ' + err.message);
+    }
+  } else {
+    const lower = text.toLowerCase();
+    if (lower.includes('chào') || lower.includes('khoẻ') || lower.includes('khỏe')) {
+      speakReply('Dạ cháu chào chú Tư. Hôm nay ruộng lúa nhà mình thế nào rồi ạ?');
+    } else if (lower.includes('thời tiết') || lower.includes('mưa')) {
+      const w = currentWeather;
+      if (w) {
+        speakReply(`Thời tiết hiện tại khoảng ${w.temp} độ C, độ ẩm ${w.humidity} phần trăm, xác suất mưa hôm nay ${w.rainProbToday} phần trăm ạ.`);
+      } else {
+        speakReply('Cháu chưa tải được thời tiết trực tuyến lúc này, chú xem lại mục Thời tiết giúp cháu nhé.');
+      }
+    } else {
+      speakReply('Cháu nghe chưa rõ vật tư hoặc công việc. Chú thử nói ví dụ: bón 25 kg phân hữu cơ hoặc rút nước AWD nhé.');
+    }
+  }
 }

@@ -1,6 +1,6 @@
 {
-  "name": "AgriTrace AI Pro",
-  "short_name": "AgriTrace",
+  "name": "AgriTrace AI Pro V20",
+  "short_name": "AgriTrace V20",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#166534",
