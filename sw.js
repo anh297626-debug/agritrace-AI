@@ -1,9 +1,9 @@
-const CACHE_NAME = 'agritrace-v20-cache';
+const CACHE_NAME = 'agritrace-v21-cache';
 const urlsToCache = [
   './',
   './index.html',
-  './style.css',
-  './script.js',
+  './style.css?v=21',
+  './script.js?v=21',
   './manifest.json'
 ];
 
@@ -25,7 +25,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   event.respondWith(
-    caches.match(event.request)
+    caches.match(event.request, { ignoreSearch: event.request.mode === 'navigate' })
       .then(response => response || fetch(event.request))
   );
 });

@@ -525,6 +525,7 @@ function openTab(tabId) {
   });
   const target = document.getElementById(normalizedTab);
   if (target) target.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'instant' });
 
   // Ở chế độ Nông dân, chỉ hiện Dashboard #farmerView khi ở tab Nhật Ký ('voice')
   const farmerView = document.getElementById('farmerView');
@@ -2695,7 +2696,7 @@ function toggleKhmer() {
   const greeting = document.querySelector('.farmer-greeting');
   const kioskTitle = document.getElementById('kioskVoiceTitle');
 
-  const navLabelsVI = { voice: 'Nhật Ký', camera: 'Mắt AI', hash: 'Sổ Cái', passport: 'B2C / In QR' };
+  const navLabelsVI = { voice: 'Nhật Ký', camera: 'Mắt AI', hash: 'Sổ Cái', passport: 'Hộ chiếu' };
   const navLabelsKM = { voice: 'កំណត់ហេតុ', camera: 'កាមេរ៉ា AI', hash: 'សៀវភៅធំ', passport: 'កូដ QR' };
 
   if (isKhmer) {
@@ -2724,7 +2725,7 @@ function toggleKhmer() {
     if (btnLogout) btnLogout.textContent = 'Đổi tài khoản';
     if (txtHome) txtHome.textContent = 'Về trang chính';
     if (greeting) greeting.textContent = 'Chào buổi sáng, chú Tư!';
-    if (kioskTitle) kioskTitle.textContent = 'Trợ lý AI Rảnh Tay (Chế độ Kiosk)';
+    if (kioskTitle) kioskTitle.textContent = 'Nói để ghi nhật ký';
     document.querySelectorAll('.nav-item').forEach(el => {
       const span = el.querySelector('span');
       const tab = el.getAttribute('data-tab');
@@ -2880,14 +2881,14 @@ function setConvButtonState(active) {
   if (!btn) return;
   if (active) {
     btn.innerHTML = '🛑 Tắt Trò Chuyện';
-    btn.style.background = '#ef4444';
+    btn.classList.add('is-live');
     if (status) status.hidden = false;
   } else {
     btn.innerHTML = `
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      Bật Chế độ Trò Chuyện Trực Tiếp (Rảnh tay)
+      Bấm để trò chuyện
     `;
-    btn.style.background = '#f59e0b';
+    btn.classList.remove('is-live');
     if (status) status.hidden = true;
   }
 }
