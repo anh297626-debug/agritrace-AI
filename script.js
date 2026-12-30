@@ -516,6 +516,13 @@ function openTab(tabId) {
   const target = document.getElementById(tabId);
   if (target) target.classList.add('active');
 
+  if (tabId !== 'camera' && typeof stopCamera === 'function') {
+    stopCamera();
+  }
+});
+  const target = document.getElementById(tabId);
+  if (target) target.classList.add('active');
+
   if (tabId !== 'camera' && camStream) {
     stopCamera();
   }
@@ -2666,3 +2673,126 @@ showParsedForm = function(parsed, metaText) {
         }
     }
 };
+
+
+// ================= V19 CONVERSATIONAL AI MODE =================
+let isConvMode = false;
+let convRecognition = null;
+
+function toggleConversationMode() {
+    isConvMode = !isConvMode;
+    const btn = document.getElementById('btnConvMode');
+    const status = document.getElementById('convStatus');
+    
+    if (isConvMode) {
+        btn.innerHTML = '🛑 Tắt Trò Chuyện';
+        btn.style.background = '#ef4444';
+        status.hidden = false;
+        startContinuousListening();
+    } else {
+        btn.innerHTML = `
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Bật Chế độ Trò Chuyện Trực Tiếp (Rảnh tay)
+        `;
+        btn.style.background = '#f59e0b';
+        status.hidden = true;
+        if (convRecognition) {
+            convRecognition.stop();
+        }
+    }
+}
+
+function startContinuousListening() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+        alert('Trình duyệt không hỗ trợ nhận diện giọng nói liên tục.');
+        toggleConversationMode();
+        return;
+    }
+    
+    convRecognition = new SpeechRec();
+    convRecognition.lang = 'vi-VN';
+    convRecognition.continuous = false; 
+    convRecognition.interimResults = false;
+    
+    convRecognition.onstart = () => {
+        document.getElementById('convStatus').textContent = '🎤 Máy đang nghe chú Tư nói...';
+    };
+    
+    convRecognition.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        document.getElementById('convStatus').textContent = '🧠 AI đang suy nghĩ: "' + text + '"';
+        processConversationalIntent(text);
+    };
+    
+    convRecognition.onerror = (e) => {
+        if (e.error !== 'no-speech' && isConvMode) {
+            document.getElementById('convStatus').textContent = 'Lỗi nghe: ' + e.error;
+            setTimeout(() => { if (isConvMode) convRecognition.start(); }, 1000);
+        }
+    };
+    
+    convRecognition.onend = () => {
+        if (isConvMode && !window.speechSynthesis.speaking) {
+            try { convRecognition.start(); } catch(err){}
+        }
+    };
+    
+    try { convRecognition.start(); } catch(err){}
+}
+
+function speakReply(text, callback) {
+    if (!('speechSynthesis' in window)) {
+        if (callback) callback();
+        return;
+    }
+    
+    window.speechSynthesis.cancel(); 
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'vi-VN';
+    utterance.rate = 1.0;
+    
+    document.getElementById('convStatus').textContent = '🔊 AI đang trả lời...';
+    
+    utterance.onend = () => {
+        if (isConvMode) {
+            document.getElementById('convStatus').textContent = '🎤 Máy đang nghe...';
+            if (convRecognition) {
+                try { convRecognition.start(); } catch(e){}
+            }
+        }
+        if (callback) callback();
+    };
+    
+    window.speechSynthesis.speak(utterance);
+}
+
+function processConversationalIntent(rawText) {
+    const parsed = parseAgriText(rawText);
+    
+    if (parsed.action === 'inspection') {
+        const insights = generateAgronomyReasoning(parsed);
+        let reply = "Dạ, hệ thống đã ghi nhận tình hình. ";
+        if (insights.length > 0) {
+            reply += insights[0].replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|⚠️/gu, '');
+        }
+        speakReply(reply);
+        
+        document.getElementById('voiceText').value = rawText;
+        showParsedForm(parsed, 'Bóc tách từ hội thoại');
+    } 
+    else if (parsed.action !== 'other') {
+        let reply = `Dạ, cháu đã lưu việc ${parsed.material} với số lượng ${parsed.quantity} ${parsed.unit}. Chú có cần cháu ghi chú thêm gì không ạ?`;
+        speakReply(reply);
+        
+        document.getElementById('voiceText').value = rawText;
+        showParsedForm(parsed, 'Bóc tách từ hội thoại');
+    }
+    else {
+        if (rawText.toLowerCase().includes('chào') || rawText.toLowerCase().includes('khoẻ')) {
+            speakReply("Dạ cháu chào chú Tư. Hôm nay ruộng lúa nhà mình thế nào rồi ạ?");
+        } else {
+            speakReply("Cháu nghe chưa rõ vật tư hoặc công việc. Chú đọc lại giúp cháu nhé.");
+        }
+    }
+}
