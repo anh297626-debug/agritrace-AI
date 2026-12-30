@@ -519,13 +519,6 @@ function openTab(tabId) {
   if (tabId !== 'camera' && typeof stopCamera === 'function') {
     stopCamera();
   }
-});
-  const target = document.getElementById(tabId);
-  if (target) target.classList.add('active');
-
-  if (tabId !== 'camera' && camStream) {
-    stopCamera();
-  }
 }
 
 
