@@ -2569,3 +2569,100 @@ function toggleKhmer() {
     document.getElementById('voiceStatus').textContent = 'Trợ lý AI sẵn sàng...';
   }
 }
+
+
+// ================= V18 LOGIN & KIOSK MODE =================
+let currentRole = 'none';
+
+function loginHtx() {
+    const u = document.getElementById('htxUser').value;
+    const p = document.getElementById('htxPass').value;
+    if (u === 'admin' || (u && p)) { // Mock login
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'block';
+        activateHtxMode();
+    } else {
+        alert('Vui lòng nhập tên đăng nhập HTX.');
+    }
+}
+
+let loginStream = null;
+async function startQrLogin() {
+    const wrap = document.getElementById('loginCamWrap');
+    wrap.hidden = false;
+    try {
+        loginStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        document.getElementById('loginVideo').srcObject = loginStream;
+        
+        // Mocking QR scan success after 2 seconds for demo
+        setTimeout(() => {
+            if(!wrap.hidden) {
+                cancelQrLogin();
+                document.getElementById('loginScreen').style.display = 'none';
+                document.getElementById('appContainer').style.display = 'block';
+                activateFarmerKioskMode();
+            }
+        }, 2500);
+        
+    } catch(err) {
+        alert('Không mở được camera: ' + err.message);
+        wrap.hidden = true;
+    }
+}
+
+function cancelQrLogin() {
+    document.getElementById('loginCamWrap').hidden = true;
+    if(loginStream) {
+        loginStream.getTracks().forEach(t => t.stop());
+        loginStream = null;
+    }
+}
+
+function activateHtxMode() {
+    currentRole = 'htx';
+    switchRole('htx');
+    document.getElementById('advancedVoiceUI').style.display = 'block';
+    document.getElementById('kioskVoiceUI').hidden = true;
+    document.getElementById('btnEmergencyHome').hidden = true;
+    document.querySelector('.bottom-nav').style.display = 'flex';
+}
+
+function activateFarmerKioskMode() {
+    currentRole = 'farmer';
+    switchRole('farmer');
+    // Hide complex UI
+    document.getElementById('advancedVoiceUI').style.display = 'none';
+    document.getElementById('kioskVoiceUI').hidden = false;
+    
+    // Hide bottom nav for absolute simplicity, rely on Kiosk UI
+    // Wait, let's keep bottom nav but hide complex settings
+    document.querySelector('.bottom-nav').style.display = 'flex';
+    
+    // Show emergency home
+    document.getElementById('btnEmergencyHome').hidden = false;
+    
+    alert('Đăng nhập Nông dân thành công! Giao diện Tối giản đã kích hoạt.');
+}
+
+function forceHome() {
+    // Stop camera if running
+    stopCamera();
+    openTab('voice'); // Return to first tab
+}
+
+// Auto-TTS modification
+const origShowParsedForm = showParsedForm;
+showParsedForm = function(parsed, metaText) {
+    origShowParsedForm(parsed, metaText);
+    
+    // V18 Auto-TTS for farmers
+    if (currentRole === 'farmer') {
+        const btnSpeak = document.getElementById('btnSpeak');
+        if (btnSpeak && !warnBox.hidden) {
+            // Auto play voice!
+            setTimeout(() => {
+                speakAgronomyInsights();
+            }, 500);
+        }
+    }
+};
