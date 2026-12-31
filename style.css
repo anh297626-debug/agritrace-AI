@@ -6,26 +6,26 @@
 
 :root {
   /* 60% — Surfaces & Neutrals */
-  --bg-page: #f4f6f5;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f8faf9;
-  --bg-muted: #eef2f0;
-  --border-light: #e2e8e5;
-  --border-default: #cbd5d0;
-  --border-strong: #94a3b8;
+  --bg-page: #F5F6F4;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #FAFBF9;
+  --bg-muted: #EBECE9;
+  --border-light: #E0E2DF;
+  --border-default: #C4C7C3;
+  --border-strong: #9CA19E;
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
+  --text-primary: #1C211F;
+  --text-secondary: #3B423F;
+  --text-muted: #636B67;
 
-  /* 30% — Brand Anchor (Deep Delta Green) */
-  --brand-950: #0c331b;
-  --brand-900: #14532d;
-  --brand-800: #166534;
-  --brand-700: #15803d;
-  --brand-100: #dcfce7;
-  --brand-50: #f0fdf4;
-  --brand-border: #bbf7d0;
+  /* 30% — Brand Anchor (Muted Earthy Olive/Sage) */
+  --brand-950: #151F19;
+  --brand-900: #1F3327;
+  --brand-800: #2C4A38;
+  --brand-700: #396049;
+  --brand-100: #DCE8E0;
+  --brand-50: #F1F6F3;
+  --brand-border: #C1D5C9;
 
   /* 10% — Semantic Accents */
   --info-bg: #f0fdfa;

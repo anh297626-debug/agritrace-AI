@@ -2749,7 +2749,7 @@ function toggleKhmer() {
 
   if (isKhmer) {
     if (btn) btn.textContent = '🇰🇭 ភាសាខ្មែរ';
-    if (brandTitle) brandTitle.innerHTML = 'AgriTrace <span>កសិកម្ម V28</span>';
+    if (brandTitle) brandTitle.innerHTML = 'AgriTrace <span>កសិកម្ម V29</span>';
     if (voiceStatus) voiceStatus.textContent = 'រួចរាល់សម្រាប់ការវិភាគ (Sẵn sàng phân tích)';
     if (roleLabel) roleLabel.textContent = 'តួនាទី៖';
     if (btnFarmer) btnFarmer.textContent = 'កសិករ';
@@ -2765,7 +2765,7 @@ function toggleKhmer() {
     });
   } else {
     if (btn) btn.textContent = '🇻🇳 Tiếng Việt';
-    if (brandTitle) brandTitle.innerHTML = 'AgriTrace <span>AI V28</span>';
+    if (brandTitle) brandTitle.innerHTML = 'AgriTrace <span>AI V29</span>';
     if (voiceStatus) voiceStatus.textContent = 'Trợ lý AI sẵn sàng...';
     if (roleLabel) roleLabel.textContent = 'Góc nhìn:';
     if (btnFarmer) btnFarmer.textContent = 'Nông dân';
@@ -2786,95 +2786,42 @@ function toggleKhmer() {
 let loginStream = null;
 let loginScanTimer = null;
 
-function loginHtx() {
-  const uEl = document.getElementById('htxUser');
-  const pEl = document.getElementById('htxPass');
-  const errU = document.getElementById('htxErrUser');
-  const errP = document.getElementById('htxErrPass');
+function loginApp() {
+  const uEl = document.getElementById('sysUser');
+  const pEl = document.getElementById('sysPass');
+  const errU = document.getElementById('sysErrUser');
+  const errP = document.getElementById('sysErrPass');
   const u = uEl ? uEl.value.trim() : '';
   const p = pEl ? pEl.value.trim() : '';
   
   if (errU) errU.hidden = true;
   if (errP) errP.hidden = true;
 
-  if (!u) {
-    if (errU) errU.hidden = false;
-    return;
-  }
-  if (!p) {
-    if (errP) errP.hidden = false;
-    return;
-  }
+  if (!u) { if (errU) errU.hidden = false; return; }
+  if (!p) { if (errP) errP.hidden = false; return; }
 
-  // Strict check for demo
   if (u === 'admin' && p === '123456') {
-    const loginEl = document.getElementById('loginScreen');
-    const appEl = document.getElementById('appContainer');
-    if (loginEl) loginEl.style.display = 'none';
-    if (appEl) appEl.style.display = 'block';
-    activateHtxMode();
-    showToast('✅ Đăng nhập Quản trị HTX thành công.');
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appContainer').style.display = 'block';
+    switchRole('htx');
+    showToast('✅ Đăng nhập thành công.');
   } else {
     if (errP) errP.hidden = false;
     showToast('⚠️ Sai tên đăng nhập hoặc mật khẩu (demo: admin / 123456).');
   }
 }
 
-function demoQrLoginSuccess() {
-  cancelQrLogin();
-  const loginEl = document.getElementById('loginScreen');
-  const appEl = document.getElementById('appContainer');
-  if (loginEl) loginEl.style.display = 'none';
-  if (appEl) appEl.style.display = 'block';
-  activateFarmerKioskMode();
-}
-
-async function startQrLogin() {
-  const wrap = document.getElementById('loginCamWrap');
-  const video = document.getElementById('loginVideo');
-  if (!wrap || !video) return;
-
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    showToast('Thiết bị chưa có camera — bạn có thể bấm "Vào nhanh Demo Nông dân".');
-    return;
-  }
-
-  wrap.hidden = false;
-  try {
-    loginStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    video.srcObject = loginStream;
-    if (loginScanTimer) clearTimeout(loginScanTimer);
-    loginScanTimer = setTimeout(() => {
-      if (!wrap.hidden) {
-        demoQrLoginSuccess();
-      }
-    }, 2500);
-  } catch (err) {
-    showToast('Không mở được camera: ' + err.message + ' — hãy dùng nút Vào nhanh Demo.');
-    wrap.hidden = true;
-  }
-}
-
-function cancelQrLogin() {
-  if (loginScanTimer) {
-    clearTimeout(loginScanTimer);
-    loginScanTimer = null;
-  }
-  const wrap = document.getElementById('loginCamWrap');
-  if (wrap) wrap.hidden = true;
-  if (loginStream) {
-    loginStream.getTracks().forEach(t => t.stop());
-    loginStream = null;
-  }
-}
-
-function activateHtxMode() {
-  switchRole('htx');
-}
-
-function activateFarmerKioskMode() {
+function demoLogin() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appContainer').style.display = 'block';
   switchRole('farmer');
-  showToast('🌱 Chào chú Tư! Chế độ Kiosk & Trò chuyện AI rảnh tay đã bật.');
+  showToast('🌱 Trợ lý AI Nông nghiệp đã sẵn sàng!');
+}
+
+function toggleSysPwd() {
+  const p = document.getElementById('sysPass');
+  if (p && p.type === 'password') p.type = 'text';
+  else if (p) p.type = 'password';
 }
 
 function logoutApp() {
@@ -3076,37 +3023,44 @@ async function processConversationalIntent(rawText) {
   if (!text) return;
 
   appendConvMessage('user', text);
-  const parsed = parseAgriText(text);
-  const voiceInput = document.getElementById('voiceText');
-
-  if (parsed.action === 'consultation') {
-    const insights = generateAgronomyReasoning(parsed);
-    let reply = 'Dạ chú Tư, ';
-    if (insights.length > 0) {
-      reply += insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
-    } else {
-      reply += 'với tình trạng này, chú nên vạch gốc kiểm tra kỹ xem có đốm nấm hay rầy phấn trắng không, hoặc chụp ảnh lá qua mục Mắt AI để cháu phân tích chi tiết nhé.';
-    }
-    if (voiceInput) voiceInput.value = text;
+  
+  // KIỂM TRA NGỮ CẢNH: Nếu người dùng hỏi vặn lại, yêu cầu giải thích
+  const lower = text.toLowerCase();
+  if (lower.includes('cụ thể') || lower.includes('chi tiết') || lower.includes('giải thích') || lower.includes('tại sao') || lower.includes('nghĩa là sao')) {
+    let reply = 'Dạ, ý cháu là nấm bệnh và vi khuẩn thường phát triển mạnh khi môi trường ẩm thấp và dư đạm. Cắt đạm (Urê) sẽ giúp lá cứng cáp lại, không tạo ra mô non cho nấm ăn. Đồng thời bọc vết bệnh bằng thuốc gốc Đồng hoặc Hexaconazole sẽ cản bào tử nấm lây lan ạ.';
     speakReply(reply);
     return;
-  } else if (parsed.action === 'inspection') {
+  }
+  
+  if (lower.includes('chào') || lower.includes('khoẻ') || lower.includes('khỏe')) {
+    speakReply('Xin chào! Bác sĩ AI Nông nghiệp luôn sẵn sàng hỗ trợ bạn.');
+    return;
+  }
+
+  const parsed = parseAgriText(text);
+
+  // Nếu là câu hỏi tư vấn hoặc AI không tìm thấy hành động ghi sổ cụ thể (other), mặc định coi là trò chuyện
+  if (parsed.action === 'consultation' || (parsed.action === 'other' && !lower.match(/(\d)\s*(kg|lít|công|ha|bao|gói)/))) {
+    parsed.action = 'consultation'; // Ép kiểu về tư vấn để không bắt lỗi ngớ ngẩn
+    const insights = generateAgronomyReasoning(parsed);
+    let reply = '';
+    if (insights.length > 0) {
+      reply = insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
+    } else {
+      reply = 'Dạ, vấn đề này cần xem xét thêm. Bạn có thể diễn tả rõ hơn triệu chứng trên lá, hoặc dùng Mắt AI (Camera) chụp trực tiếp để cháu phân tích nhé.';
+    }
+    speakReply(reply);
+    return;
+  }
+
+  // Khối lệnh này chỉ chạy khi thực sự có lệnh Ghi Sổ (có số lượng, vật tư rõ ràng)
+  if (parsed.action === 'inspection') {
     const insights = generateAgronomyReasoning(parsed);
     let reply = 'Dạ, cháu đã ghi nhận kiểm tra đồng ruộng. ';
-    if (insights.length > 0) {
-      reply += insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
-    }
-    if (voiceInput) voiceInput.value = text;
-    showParsedForm(parsed, 'Bóc tách từ hội thoại AI V28');
+    if (insights.length > 0) reply += insights[0].replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
+    showParsedForm(parsed, 'Bóc tách từ hội thoại AI V29');
     speakReply(reply);
-  } else if (parsed.action !== 'other') {
-    if (localStorage.getItem(BACKUP_KEY)) {
-      if (voiceInput) voiceInput.value = text;
-      showParsedForm(parsed, 'Chờ xác nhận (đang bật chế độ test sửa lén)');
-      speakReply(`Dạ, cháu đã bóc tách việc ${parsed.material} (${parsed.quantity} ${parsed.unit}), nhưng chuỗi đang ở chế độ kiểm thử sửa lén nên chú kiểm tra và bấm lưu thủ công giúp cháu nhé.`);
-      return;
-    }
-
+  } else {
     try {
       farmerUndoBackup = JSON.stringify(ledger);
       const prevHash = ledger.length > 0 ? ledger[ledger.length - 1].hash : GENESIS_HASH;
@@ -3126,39 +3080,59 @@ async function processConversationalIntent(rawText) {
       saveStorage();
       await refreshVerificationAndUI();
 
-      if (voiceInput) voiceInput.value = text;
       showParsedForm(parsed, 'Đã tự động lưu sổ cái SHA-256 #' + ledger.length + ' (' + shortHash(entry.hash) + ')');
       showToast('✅ Đã lưu từ hội thoại: ' + fields.material, true);
 
-      const reply = `Dạ, cháu đã lưu vào sổ cái khối số ${ledger.length}: việc ${fields.material}, số lượng ${fields.quantity} ${fields.unit}. Nếu cần sửa hoặc xóa, chú bấm Hoàn tác ngay bên dưới nhé!`;
+      const reply = `Dạ, cháu đã lưu vào sổ cái: ${fields.material}, số lượng ${fields.quantity} ${fields.unit}. Cần sửa gì bạn cứ bấm Hoàn tác nhé!`;
       speakReply(reply);
     } catch (err) {
-      speakReply('Cháu gặp lỗi khi lưu sổ cái: ' + err.message);
-    }
-  } else {
-    const lower = text.toLowerCase();
-    if (lower.includes('chào') || lower.includes('khoẻ') || lower.includes('khỏe')) {
-      speakReply('Xin chào! Bạn cần giúp gì hôm nay?');
-    } else if (lower.includes('thời tiết') || lower.includes('mưa')) {
-      const w = currentWeather;
-      if (w) {
-        speakReply(`Thời tiết hiện tại khoảng ${w.temp} độ C, độ ẩm ${w.humidity} phần trăm, xác suất mưa hôm nay ${w.rainProbToday} phần trăm ạ.`);
-      } else {
-        speakReply('Cháu chưa tải được thời tiết trực tuyến lúc này, chú xem lại mục Thời tiết giúp cháu nhé.');
-      }
-    } else {
-      speakReply('Cháu nghe chưa rõ vật tư hoặc công việc. Chú thử nói ví dụ: bón 25 kg phân hữu cơ hoặc rút nước AWD nhé.');
+      speakReply('Gặp lỗi khi lưu sổ cái: ' + err.message);
     }
   }
 }
 
-function consultAIFromCamera() {
+function consultAIFromCamerafunction consultAIFromCamera() {
   const noteEl = document.getElementById('camHealthNote');
   const note = noteEl ? (noteEl.textContent || '').trim() : '';
   if (!note || note.includes('khỏe mạnh') || note.includes('Đưa lá vào khung') || note.includes('Chỉ số quang học')) {
     showToast('Cây đang khỏe hoặc bạn chưa quét rõ vùng lá có dấu hiệu bệnh.');
     return;
   }
+
+  // Chuyển sang Tab AI nhưng KHÔNG điền vào ô ghi sổ (voiceText), chỉ thêm vào khung Chat
+  openTab('voice');
+  const kioskUI = document.getElementById('kioskVoiceUI');
+  if (kioskUI && kioskUI.hidden) kioskUI.hidden = false;
+  
+  // Tự động cuộn xuống khung chat để người dùng thấy AI trả lời
+  if (kioskUI) kioskUI.scrollIntoView({ behavior: 'smooth' });
+
+  const crop = (typeof lotInfo !== 'undefined' && lotInfo.variety) ? lotInfo.variety : 'cây trồng';
+  const query = `Trị bệnh cho ${crop} dựa trên kết quả camera: ${note}`;
+
+  const parsed = {
+    action: 'consultation',
+    material: query,
+    rawText: query,
+    variety: crop,
+    warnings: []
+  };
+  const insights = (typeof generateAgronomyReasoning === 'function') ? generateAgronomyReasoning(parsed) : [];
+
+  let reply = 'Dựa trên hình ảnh quét được, ';
+  if (insights.length > 0 && insights[0]) {
+    reply += String(insights[0]).replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|⚠️/gu, '').trim();
+  } else {
+    reply += note.replace('⚠️', '').trim() + ' Bạn nên kiểm tra thực tế mặt dưới lá và báo cán bộ nông nghiệp nếu lây lan nhanh.';
+  }
+
+  if (typeof appendConvMessage === 'function') {
+    appendConvMessage('user', `(Quét từ Camera): ${note}`);
+  }
+  if (typeof speakReply === 'function') {
+    speakReply(reply);
+  }
+}
 
   openTab('voice');
   const kioskUI = document.getElementById('kioskVoiceUI');
